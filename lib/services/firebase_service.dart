@@ -1,0 +1,196 @@
+import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:firebase_auth/firebase_auth.dart';
+
+import '../models.dart';
+
+/// Central Firebase Service managing Auth, Firestore Streams & Operations.
+class FirebaseService {
+  static final FirebaseAuth _auth = FirebaseAuth.instance;
+  static final FirebaseFirestore _db = FirebaseFirestore.instance;
+
+  static User? get currentUser => _auth.currentUser;
+
+  // Currently logged-in / registered user details in memory
+  static String currentRegisteredName = '';
+  static String currentRegisteredEmail = '';
+  static String currentRegisteredPhone = '';
+  static String currentRegisteredCourse = '';
+
+  // ===========================================================================
+  // AUTHENTICATION & USER PROFILE
+  // ===========================================================================
+
+  /// Signs up a new user (Student or Owner) and saves their profile in Firestore.
+  static Future<UserCredential> signUp({
+    required String name,
+    required String email,
+    required String password,
+    required UserRole role,
+  }) async {
+    currentRegisteredName = name.trim();
+    currentRegisteredEmail = email.trim();
+
+    try {
+      final cred = await _auth.createUserWithEmailAndPassword(
+        email: email.trim(),
+        password: password.trim(),
+      );
+
+      // Save initial profile document in Firestore users collection
+      await _db.collection('users').doc(cred.user!.uid).set({
+        'name': name.trim(),
+        'email': email.trim(),
+        'role': role.name,
+        'phone': '',
+        'course': '',
+        'isBlocked': false,
+        'createdAt': FieldValue.serverTimestamp(),
+      });
+
+      return cred;
+    } catch (e) {
+      rethrow;
+    }
+  }
+
+  /// Signs in an existing user with email and password.
+  static Future<UserCredential> signIn({
+    required String email,
+    required String password,
+  }) async {
+    currentRegisteredEmail = email.trim();
+    try {
+      final cred = await _auth.signInWithEmailAndPassword(
+        email: email.trim(),
+        password: password.trim(),
+      );
+      final doc = await _db.collection('users').doc(cred.user!.uid).get();
+      if (doc.exists) {
+        final data = doc.data();
+        if (data != null) {
+          currentRegisteredName = data['name'] ?? '';
+          currentRegisteredPhone = data['phone'] ?? '';
+          currentRegisteredCourse = data['course'] ?? '';
+        }
+      }
+      return cred;
+    } catch (e) {
+      rethrow;
+    }
+  }
+
+  /// Signs out the current user.
+  static Future<void> signOut() async {
+    currentRegisteredName = '';
+    currentRegisteredEmail = '';
+    currentRegisteredPhone = '';
+    currentRegisteredCourse = '';
+    await _auth.signOut();
+  }
+
+  /// Gets the current user's profile role from Firestore.
+  static Future<String?> getCurrentUserRole() async {
+    final user = _auth.currentUser;
+    if (user == null) return null;
+    final doc = await _db.collection('users').doc(user.uid).get();
+    return doc.data()?['role'] as String?;
+  }
+
+  /// Stream of current user's real profile data from Firestore.
+  static Stream<DocumentSnapshot<Map<String, dynamic>>?> getCurrentUserProfileStream() {
+    final user = _auth.currentUser;
+    if (user == null) return Stream.value(null);
+    return _db.collection('users').doc(user.uid).snapshots();
+  }
+
+  /// Updates current user's profile data in Firestore.
+  static Future<void> updateUserProfile(Map<String, dynamic> data) async {
+    if (data['name'] != null) currentRegisteredName = data['name'];
+    if (data['phone'] != null) currentRegisteredPhone = data['phone'];
+    if (data['course'] != null) currentRegisteredCourse = data['course'];
+
+    final user = _auth.currentUser;
+    if (user == null) return;
+    await _db.collection('users').doc(user.uid).set(data, SetOptions(merge: true));
+  }
+
+  // ===========================================================================
+  // PROPERTIES (FIRESTORE)
+  // ===========================================================================
+
+  /// Stream of all properties from Firestore.
+  static Stream<List<Property>> getPropertiesStream() {
+    return _db.collection('properties').snapshots().map((snapshot) {
+      return snapshot.docs.map((doc) {
+        final data = doc.data();
+        return Property(
+          name: data['name'] ?? '',
+          area: data['area'] ?? '',
+          type: data['type'] ?? 'Hostel',
+          rent: (data['rent'] as num?)?.toInt() ?? 0,
+          facilities: List<String>.from(data['facilities'] ?? []),
+          seats: (data['seats'] as num?)?.toInt() ?? 0,
+          ownerName: data['ownerName'] ?? 'Owner',
+          description: data['description'] ?? '',
+          available: data['available'] ?? true,
+          status: data['status'] ?? 'Pending',
+          isSaved: data['isSaved'] ?? false,
+        );
+      }).toList();
+    });
+  }
+
+  /// Owner submits a new property listing to Firestore.
+  static Future<void> addProperty(Property property) async {
+    await _db.collection('properties').add({
+      'name': property.name,
+      'area': property.area,
+      'type': property.type,
+      'rent': property.rent,
+      'facilities': property.facilities,
+      'seats': property.seats,
+      'ownerName': property.ownerName,
+      'description': property.description,
+      'available': property.available,
+      'status': 'Pending', // Sent to Admin for approval
+      'createdAt': FieldValue.serverTimestamp(),
+    });
+  }
+
+  /// Admin updates property status (Approved / Removed).
+  static Future<void> updatePropertyStatus(String propertyName, String status) async {
+    final query = await _db.collection('properties').where('name', isEqualTo: propertyName).get();
+    for (final doc in query.docs) {
+      await doc.reference.update({'status': status});
+    }
+  }
+
+  // ===========================================================================
+  // INQUIRIES (FIRESTORE)
+  // ===========================================================================
+
+  /// Student sends a new inquiry to Firestore (saved in a shared database collection).
+  static Future<void> sendInquiry({
+    required String propertyName,
+    required String ownerName,
+    required String message,
+    String studentName = 'Student',
+  }) async {
+    await _db.collection('inquiries').add({
+      'propertyName': propertyName,
+      'ownerName': ownerName,
+      'studentName': studentName,
+      'message': message,
+      'status': 'Pending',
+      'createdAt': FieldValue.serverTimestamp(),
+    });
+  }
+
+  /// Stream of inquiries for an owner (reads real-time from shared database).
+  static Stream<QuerySnapshot<Map<String, dynamic>>> getOwnerInquiriesStream(String ownerName) {
+    return _db
+        .collection('inquiries')
+        .where('ownerName', isEqualTo: ownerName)
+        .snapshots();
+  }
+}

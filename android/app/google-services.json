@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "173061579991",
+    "project_id": "dormaivo-app",
+    "storage_bucket": "dormaivo-app.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:173061579991:android:d18063b983d5cb21557c92",
+        "android_client_info": {
+          "package_name": "com.example.dormaivo"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyBLSB91RpB5tPkWm_14t1K_y72gkXFsDAE"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
