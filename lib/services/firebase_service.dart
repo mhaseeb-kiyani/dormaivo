@@ -43,6 +43,8 @@ class FirebaseService {
         'role': role.name,
         'phone': '',
         'course': '',
+        'businessName': '',
+        'isVerified': true,
         'isBlocked': false,
         'createdAt': FieldValue.serverTimestamp(),
       });
@@ -53,8 +55,8 @@ class FirebaseService {
     }
   }
 
-  /// Signs in an existing user with email and password.
-  static Future<UserCredential> signIn({
+  /// Signs in an existing user with email and password and returns their actual registered role.
+  static Future<String?> signIn({
     required String email,
     required String password,
   }) async {
@@ -71,9 +73,10 @@ class FirebaseService {
           currentRegisteredName = data['name'] ?? '';
           currentRegisteredPhone = data['phone'] ?? '';
           currentRegisteredCourse = data['course'] ?? '';
+          return data['role'] as String?;
         }
       }
-      return cred;
+      return null;
     } catch (e) {
       rethrow;
     }
@@ -105,7 +108,9 @@ class FirebaseService {
 
   /// Updates current user's profile data in Firestore.
   static Future<void> updateUserProfile(Map<String, dynamic> data) async {
-    if (data['name'] != null) currentRegisteredName = data['name'];
+    if (data['name'] != null && (data['name'] as String).isNotEmpty) {
+      currentRegisteredName = data['name'];
+    }
     if (data['phone'] != null) currentRegisteredPhone = data['phone'];
     if (data['course'] != null) currentRegisteredCourse = data['course'];
 

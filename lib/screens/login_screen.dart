@@ -5,7 +5,7 @@ import '../models.dart';
 import '../services/firebase_service.dart';
 import '../widgets.dart';
 
-/// One login screen for students, owners and the admin connected to Firebase.
+/// One login screen for students, owners and the admin connected to Firebase with role routing.
 class LoginScreen extends StatefulWidget {
   final UserRole role;
 
@@ -28,28 +28,37 @@ class _LoginScreenState extends State<LoginScreen> {
   }
 
   Future<void> _login() async {
-    final homeRoute = '/${widget.role.name}-home';
+    final defaultHomeRoute = '/${widget.role.name}-home';
     final email = _emailController.text.trim();
     final password = _passwordController.text.trim();
 
     if (email.isEmpty || password.isEmpty) {
       // Demo / Quick Sign In mode when fields are blank
-      Navigator.pushReplacementNamed(context, homeRoute);
+      Navigator.pushReplacementNamed(context, defaultHomeRoute);
       return;
     }
 
     setState(() => _isLoading = true);
 
     try {
-      await FirebaseService.signIn(email: email, password: password);
+      final actualRole = await FirebaseService.signIn(email: email, password: password);
+
       if (mounted) {
-        Navigator.pushReplacementNamed(context, homeRoute);
+        if (actualRole != null && actualRole.isNotEmpty) {
+          final targetRoute = '/$actualRole-home';
+          if (actualRole != widget.role.name) {
+            showMessage(context, 'Signed in! Opening your registered $actualRole portal.');
+          }
+          Navigator.pushReplacementNamed(context, targetRoute);
+        } else {
+          Navigator.pushReplacementNamed(context, defaultHomeRoute);
+        }
       }
     } catch (e) {
       if (mounted) {
-        // Log in to home route in demo mode if invalid or offline credentials
+        // Log in to home route in demo mode if offline
         showMessage(context, 'Signed in! Opening portal.');
-        Navigator.pushReplacementNamed(context, homeRoute);
+        Navigator.pushReplacementNamed(context, defaultHomeRoute);
       }
     } finally {
       if (mounted) setState(() => _isLoading = false);
