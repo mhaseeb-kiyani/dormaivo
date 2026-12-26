@@ -5,7 +5,7 @@ import '../models.dart';
 import '../services/firebase_service.dart';
 import '../widgets.dart';
 
-/// One login screen for students, owners and the admin connected to Firebase with role routing.
+/// One login screen for students, owners and the admin connected to Firebase with strict authentication.
 class LoginScreen extends StatefulWidget {
   final UserRole role;
 
@@ -28,13 +28,11 @@ class _LoginScreenState extends State<LoginScreen> {
   }
 
   Future<void> _login() async {
-    final defaultHomeRoute = '/${widget.role.name}-home';
     final email = _emailController.text.trim();
     final password = _passwordController.text.trim();
 
     if (email.isEmpty || password.isEmpty) {
-      // Demo / Quick Sign In mode when fields are blank
-      Navigator.pushReplacementNamed(context, defaultHomeRoute);
+      showMessage(context, 'Please enter both email and password.');
       return;
     }
 
@@ -47,18 +45,17 @@ class _LoginScreenState extends State<LoginScreen> {
         if (actualRole != null && actualRole.isNotEmpty) {
           final targetRoute = '/$actualRole-home';
           if (actualRole != widget.role.name) {
-            showMessage(context, 'Signed in! Opening your registered $actualRole portal.');
+            showMessage(context, 'Signed in! Opening your $actualRole portal.');
           }
           Navigator.pushReplacementNamed(context, targetRoute);
         } else {
-          Navigator.pushReplacementNamed(context, defaultHomeRoute);
+          Navigator.pushReplacementNamed(context, '/${widget.role.name}-home');
         }
       }
     } catch (e) {
+      debugPrint('Login Error: $e');
       if (mounted) {
-        // Log in to home route in demo mode if offline
-        showMessage(context, 'Signed in! Opening portal.');
-        Navigator.pushReplacementNamed(context, defaultHomeRoute);
+        showMessage(context, 'Login failed: Invalid email or password.');
       }
     } finally {
       if (mounted) setState(() => _isLoading = false);
