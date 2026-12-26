@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
 
-import '../../dummy_data.dart';
 import '../../models.dart';
 import '../../services/firebase_service.dart';
 import '../../widgets.dart';
@@ -88,12 +87,24 @@ class _HomeScreenState extends State<HomeScreen> {
             child: StreamBuilder<List<Property>>(
               stream: FirebaseService.getPropertiesStream(),
               builder: (context, snapshot) {
-                // Combine Firestore real-time results with local properties
-                final rawList = snapshot.data ?? properties;
+                if (snapshot.connectionState == ConnectionState.waiting) {
+                  return const Center(child: CircularProgressIndicator());
+                }
+
+                final rawList = snapshot.data ?? [];
                 final results = _filterProperties(rawList);
 
                 if (results.isEmpty) {
-                  return const Center(child: Text('No places match your search.'));
+                  return const Center(
+                    child: Padding(
+                      padding: EdgeInsets.all(24),
+                      child: Text(
+                        'No approved listings in Cloud Firestore database.\nOwners can add new listings in the Owner Portal!',
+                        textAlign: TextAlign.center,
+                        style: TextStyle(color: Colors.grey, height: 1.4),
+                      ),
+                    ),
+                  );
                 }
 
                 return ListView(

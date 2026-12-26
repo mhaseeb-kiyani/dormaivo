@@ -1,6 +1,7 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 
+import '../dummy_data.dart';
 import '../models.dart';
 
 /// Central Firebase Service managing Auth, Firestore Streams & Operations.
@@ -141,6 +142,32 @@ class FirebaseService {
   // ===========================================================================
   // PROPERTIES (FIRESTORE)
   // ===========================================================================
+
+  /// Seeds sample properties directly into Cloud Firestore if properties collection is empty.
+  static Future<void> seedSamplePropertiesToFirestore() async {
+    try {
+      final snapshot = await _db.collection('properties').limit(1).get();
+      if (snapshot.docs.isEmpty) {
+        for (final p in properties) {
+          await _db.collection('properties').add({
+            'name': p.name,
+            'area': p.area,
+            'type': p.type,
+            'rent': p.rent,
+            'facilities': p.facilities,
+            'seats': p.seats,
+            'ownerName': p.ownerName,
+            'description': p.description,
+            'available': p.available,
+            'status': p.status,
+            'isSaved': p.isSaved,
+            'photos': p.photos,
+            'createdAt': FieldValue.serverTimestamp(),
+          });
+        }
+      }
+    } catch (_) {}
+  }
 
   /// Stream of all properties from Firestore.
   static Stream<List<Property>> getPropertiesStream() {

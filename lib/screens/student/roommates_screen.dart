@@ -6,7 +6,7 @@ import '../../models.dart';
 import '../../services/firebase_service.dart';
 import '../../widgets.dart';
 
-/// Roommates tab: live suggested matches from Firestore, and roommate requests.
+/// Roommates tab: live suggested matches from Cloud Firestore, and roommate requests.
 class RoommatesScreen extends StatefulWidget {
   const RoommatesScreen({super.key});
 
@@ -191,13 +191,22 @@ class _RoommatesScreenState extends State<RoommatesScreen> {
                 : StreamBuilder<List<Roommate>>(
                     stream: FirebaseService.getRoommatesStream(),
                     builder: (context, snapshot) {
+                      if (snapshot.connectionState == ConnectionState.waiting) {
+                        return const Center(child: CircularProgressIndicator());
+                      }
+
                       final firestoreRoommates = snapshot.data ?? [];
-                      final allMatches = [...firestoreRoommates, ...roommateMatches];
+
+                      if (firestoreRoommates.isEmpty) {
+                        return const Center(
+                          child: Text('No registered student roommate profiles in Cloud Firestore.'),
+                        );
+                      }
 
                       return ListView(
                         padding: const EdgeInsets.all(20),
                         children: [
-                          for (final roommate in allMatches) _matchCard(roommate),
+                          for (final roommate in firestoreRoommates) _matchCard(roommate),
                         ],
                       );
                     },

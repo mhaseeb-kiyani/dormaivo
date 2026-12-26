@@ -24,6 +24,10 @@ class _SavedScreenState extends State<SavedScreen> {
             child: StreamBuilder<List<Property>>(
               stream: FirebaseService.getPropertiesStream(),
               builder: (context, snapshot) {
+                if (snapshot.connectionState == ConnectionState.waiting) {
+                  return const Center(child: CircularProgressIndicator());
+                }
+
                 final all = snapshot.data ?? [];
                 final saved = all.where((p) => p.isSaved && p.status == 'Approved').toList();
 
