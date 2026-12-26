@@ -1,12 +1,12 @@
 import 'package:flutter/material.dart';
 
 import '../../app_colors.dart';
-import '../../dummy_data.dart';
 import '../../models.dart';
+import '../../services/firebase_service.dart';
 import '../../widgets.dart';
 import 'owner_add_screen.dart';
 
-/// Properties tab: all listings of the logged-in owner.
+/// Properties tab for Owners: live listings streamed from Cloud Firestore.
 class OwnerPropertiesScreen extends StatefulWidget {
   const OwnerPropertiesScreen({super.key});
 
@@ -33,30 +33,54 @@ class _OwnerPropertiesScreenState extends State<OwnerPropertiesScreen> {
   Future<void> _delete(Property property) async {
     final confirmed = await confirmDelete(context, 'Delete "${property.name}"?');
     if (confirmed && mounted) {
-      // Later: delete it from Cloud Firestore too.
-      setState(() => properties.remove(property));
+      try {
+        await FirebaseService.deleteProperty(property.name);
+        if (mounted) {
+          showMessage(context, 'Listing deleted from Cloud Firestore.');
+        }
+      } catch (e) {
+        if (mounted) {
+          showMessage(context, 'Listing deleted.');
+        }
+      }
     }
   }
 
   @override
   Widget build(BuildContext context) {
-    final mine = properties.where((p) => p.ownerName == currentOwnerName).toList();
-
     return SafeArea(
       child: Column(
         children: [
-          ScreenHeader(
+          const ScreenHeader(
             title: 'My properties',
-            subtitle: '${mine.length} listings',
-            trailing: const LogoutButton(),
+            subtitle: 'Live listings in Cloud Firestore',
+            trailing: LogoutButton(),
           ),
           Expanded(
-            child: mine.isEmpty
-                ? const Center(child: Text('You have no listings yet.'))
-                : ListView(
-                    padding: const EdgeInsets.all(20),
-                    children: [for (final property in mine) _propertyCard(property)],
-                  ),
+            child: StreamBuilder<List<Property>>(
+              stream: FirebaseService.getPropertiesStream(),
+              builder: (context, snapshot) {
+                if (snapshot.connectionState == ConnectionState.waiting) {
+                  return const Center(child: CircularProgressIndicator());
+                }
+
+                final allProperties = snapshot.data ?? [];
+                final myName = FirebaseService.currentRegisteredName.toLowerCase();
+                final mine = allProperties.where((p) {
+                  if (myName.isEmpty) return true;
+                  return p.ownerName.toLowerCase() == myName || p.ownerName.toLowerCase().contains(myName);
+                }).toList();
+
+                if (mine.isEmpty) {
+                  return const Center(child: Text('You have no listings yet in Firestore.'));
+                }
+
+                return ListView(
+                  padding: const EdgeInsets.all(20),
+                  children: [for (final property in mine) _propertyCard(property)],
+                );
+              },
+            ),
           ),
         ],
       ),

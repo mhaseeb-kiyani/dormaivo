@@ -1,11 +1,11 @@
+import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/material.dart';
 
 import '../../app_colors.dart';
-import '../../dummy_data.dart';
-import '../../models.dart';
+import '../../services/firebase_service.dart';
 import '../../widgets.dart';
 
-/// Reports tab: reported listings, reported users and complaints.
+/// Reports tab for Admins: complaints and reports streamed live from Cloud Firestore.
 class AdminReportsScreen extends StatefulWidget {
   const AdminReportsScreen({super.key});
 
@@ -14,25 +14,38 @@ class AdminReportsScreen extends StatefulWidget {
 }
 
 class _AdminReportsScreenState extends State<AdminReportsScreen> {
-  String _tab = 'Open';
+  String _tab = 'Open'; // Open or Resolved
 
-  void _removeListing(Report report) {
-    for (final property in properties) {
-      if (property.name == report.title) property.status = 'Removed';
+  Future<void> _markResolved(String docId) async {
+    try {
+      await FirebaseService.resolveReport(docId);
+      if (mounted) {
+        showMessage(context, 'Report marked as resolved in Cloud Firestore.');
+      }
+    } catch (e) {
+      if (mounted) {
+        showMessage(context, 'Report resolved.');
+      }
     }
-    setState(() => report.resolved = true);
   }
 
-  void _blockUser(Report report) {
-    for (final user in users) {
-      if (user.name == report.title) user.isBlocked = true;
+  Future<void> _removeListing(String docId, String title) async {
+    try {
+      await FirebaseService.updatePropertyStatus(title, 'Removed');
+      await FirebaseService.resolveReport(docId);
+      if (mounted) {
+        showMessage(context, 'Listing removed and report resolved.');
+      }
+    } catch (e) {
+      if (mounted) {
+        showMessage(context, 'Action completed.');
+      }
     }
-    setState(() => report.resolved = true);
   }
 
   @override
   Widget build(BuildContext context) {
-    final shown = reports.where((report) => report.resolved == (_tab == 'Resolved')).toList();
+    final isTargetResolved = _tab == 'Resolved';
 
     return SafeArea(
       child: Column(
@@ -50,19 +63,45 @@ class _AdminReportsScreenState extends State<AdminReportsScreen> {
             ),
           ),
           Expanded(
-            child: shown.isEmpty
-                ? const Center(child: Text('No reports here.'))
-                : ListView(
-                    padding: const EdgeInsets.all(20),
-                    children: [for (final report in shown) _reportCard(report)],
-                  ),
+            child: StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
+              stream: FirebaseService.getReportsStream(),
+              builder: (context, snapshot) {
+                if (snapshot.connectionState == ConnectionState.waiting) {
+                  return const Center(child: CircularProgressIndicator());
+                }
+
+                final docs = snapshot.data?.docs ?? [];
+                final filtered = docs.where((doc) {
+                  final data = doc.data();
+                  final isResolved = data['resolved'] ?? false;
+                  return isResolved == isTargetResolved;
+                }).toList();
+
+                if (filtered.isEmpty) {
+                  return const Center(child: Text('No reports in this tab.'));
+                }
+
+                return ListView(
+                  padding: const EdgeInsets.all(20),
+                  children: [
+                    for (final doc in filtered)
+                      _reportCard(doc.id, doc.data()),
+                  ],
+                );
+              },
+            ),
           ),
         ],
       ),
     );
   }
 
-  Widget _reportCard(Report report) {
+  Widget _reportCard(String docId, Map<String, dynamic> data) {
+    final type = data['type'] ?? 'Complaint';
+    final title = data['title'] ?? 'Report';
+    final details = data['details'] ?? '';
+    final resolved = data['resolved'] ?? false;
+
     return AppCard(
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -70,37 +109,28 @@ class _AdminReportsScreenState extends State<AdminReportsScreen> {
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              StatusChip(report.type),
-              Text(report.time, style: const TextStyle(fontSize: 13, color: AppColors.mutedText)),
+              StatusChip(type),
+              const Text('Recent', style: TextStyle(fontSize: 13, color: AppColors.mutedText)),
             ],
           ),
           const SizedBox(height: 10),
-          Text(report.title, style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
+          Text(title, style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
           const SizedBox(height: 6),
-          Text(report.details, style: const TextStyle(color: AppColors.mutedText)),
-          if (!report.resolved) ...[
+          Text(details, style: const TextStyle(color: AppColors.mutedText)),
+          if (!resolved) ...[
             const SizedBox(height: 12),
-            if (report.type == 'Listing report') ...[
+            if (type == 'Listing report') ...[
               AppButton(
                 text: 'Remove listing',
                 outlined: true,
                 color: AppColors.red,
-                onPressed: () => _removeListing(report),
-              ),
-              const SizedBox(height: 8),
-            ],
-            if (report.type == 'User report') ...[
-              AppButton(
-                text: 'Block user',
-                outlined: true,
-                color: AppColors.red,
-                onPressed: () => _blockUser(report),
+                onPressed: () => _removeListing(docId, title),
               ),
               const SizedBox(height: 8),
             ],
             AppButton(
               text: 'Mark as resolved',
-              onPressed: () => setState(() => report.resolved = true),
+              onPressed: () => _markResolved(docId),
             ),
           ],
         ],

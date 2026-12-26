@@ -120,6 +120,25 @@ class FirebaseService {
   }
 
   // ===========================================================================
+  // USERS MANAGEMENT (ADMIN FIRESTORE)
+  // ===========================================================================
+
+  /// Stream of all registered user documents from Cloud Firestore.
+  static Stream<QuerySnapshot<Map<String, dynamic>>> getUsersStream() {
+    return _db.collection('users').snapshots();
+  }
+
+  /// Admin blocks or unblocks a user in Cloud Firestore.
+  static Future<void> toggleUserBlock(String docId, bool isBlocked) async {
+    await _db.collection('users').doc(docId).update({'isBlocked': isBlocked});
+  }
+
+  /// Admin deletes a user document from Cloud Firestore.
+  static Future<void> deleteUser(String docId) async {
+    await _db.collection('users').doc(docId).delete();
+  }
+
+  // ===========================================================================
   // PROPERTIES (FIRESTORE)
   // ===========================================================================
 
@@ -140,6 +159,11 @@ class FirebaseService {
           available: data['available'] ?? true,
           status: data['status'] ?? 'Pending',
           isSaved: data['isSaved'] ?? false,
+          photos: List<String>.from(data['photos'] ?? const [
+            'https://images.unsplash.com/photo-1555854877-bab0e564b8d5?auto=format&fit=crop&w=800&q=80',
+            'https://images.unsplash.com/photo-1595526114035-0d45ed16cfbf?auto=format&fit=crop&w=800&q=80',
+            'https://images.unsplash.com/photo-1522771739844-6a9f6d5f14af?auto=format&fit=crop&w=800&q=80',
+          ]),
         );
       }).toList();
     });
@@ -154,10 +178,11 @@ class FirebaseService {
       'rent': property.rent,
       'facilities': property.facilities,
       'seats': property.seats,
-      'ownerName': property.ownerName,
+      'ownerName': property.ownerName.isNotEmpty ? property.ownerName : currentRegisteredName,
       'description': property.description,
       'available': property.available,
       'status': 'Pending', // Sent to Admin for approval
+      'photos': property.photos,
       'createdAt': FieldValue.serverTimestamp(),
     });
   }
@@ -170,8 +195,16 @@ class FirebaseService {
     }
   }
 
+  /// Owner or Admin deletes a property document from Cloud Firestore.
+  static Future<void> deleteProperty(String propertyName) async {
+    final query = await _db.collection('properties').where('name', isEqualTo: propertyName).get();
+    for (final doc in query.docs) {
+      await doc.reference.delete();
+    }
+  }
+
   // ===========================================================================
-  // INQUIRIES & ROOMMATES (FIRESTORE)
+  // INQUIRIES & REPORTS (FIRESTORE)
   // ===========================================================================
 
   /// Student sends a new inquiry to Firestore (saved in a shared database collection).
@@ -219,5 +252,26 @@ class FirebaseService {
         );
       }).toList();
     });
+  }
+
+  /// Stream of complaint and report documents from Cloud Firestore.
+  static Stream<QuerySnapshot<Map<String, dynamic>>> getReportsStream() {
+    return _db.collection('reports').snapshots();
+  }
+
+  /// Submits a complaint or report document to Cloud Firestore.
+  static Future<void> addReport(Report report) async {
+    await _db.collection('reports').add({
+      'type': report.type,
+      'title': report.title,
+      'details': report.details,
+      'resolved': false,
+      'createdAt': FieldValue.serverTimestamp(),
+    });
+  }
+
+  /// Admin resolves a report document in Cloud Firestore.
+  static Future<void> resolveReport(String docId) async {
+    await _db.collection('reports').doc(docId).update({'resolved': true});
   }
 }

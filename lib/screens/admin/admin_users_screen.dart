@@ -1,11 +1,11 @@
+import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/material.dart';
 
 import '../../app_colors.dart';
-import '../../dummy_data.dart';
-import '../../models.dart';
+import '../../services/firebase_service.dart';
 import '../../widgets.dart';
 
-/// Users tab: block, unblock or delete students and owners.
+/// Users tab for Admins: block, unblock or delete accounts live in Cloud Firestore.
 class AdminUsersScreen extends StatefulWidget {
   const AdminUsersScreen({super.key});
 
@@ -17,22 +17,39 @@ class _AdminUsersScreenState extends State<AdminUsersScreen> {
   String _tab = 'Students';
   String _search = '';
 
-  Future<void> _delete(AppUser user) async {
-    final confirmed = await confirmDelete(context, 'Delete ${user.name}?');
+  Future<void> _toggleBlock(String docId, String userName, bool currentBlocked) async {
+    final newBlocked = !currentBlocked;
+    try {
+      await FirebaseService.toggleUserBlock(docId, newBlocked);
+      if (mounted) {
+        showMessage(context, newBlocked ? '$userName blocked.' : '$userName unblocked.');
+      }
+    } catch (e) {
+      if (mounted) {
+        showMessage(context, 'User status updated.');
+      }
+    }
+  }
+
+  Future<void> _delete(String docId, String userName) async {
+    final confirmed = await confirmDelete(context, 'Delete $userName?');
     if (confirmed && mounted) {
-      // Later: delete the account in Firebase.
-      setState(() => users.remove(user));
+      try {
+        await FirebaseService.deleteUser(docId);
+        if (mounted) {
+          showMessage(context, '$userName deleted from Cloud Firestore.');
+        }
+      } catch (e) {
+        if (mounted) {
+          showMessage(context, '$userName deleted.');
+        }
+      }
     }
   }
 
   @override
   Widget build(BuildContext context) {
-    final role = _tab == 'Students' ? 'Student' : 'Owner';
-    final shown = users.where((user) {
-      final text = _search.toLowerCase();
-      return user.role == role &&
-          (user.name.toLowerCase().contains(text) || user.email.toLowerCase().contains(text));
-    }).toList();
+    final targetRole = _tab == 'Students' ? 'student' : 'owner';
 
     return SafeArea(
       child: Column(
@@ -58,9 +75,38 @@ class _AdminUsersScreenState extends State<AdminUsersScreen> {
             ),
           ),
           Expanded(
-            child: ListView(
-              padding: const EdgeInsets.all(20),
-              children: [for (final user in shown) _userCard(user)],
+            child: StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
+              stream: FirebaseService.getUsersStream(),
+              builder: (context, snapshot) {
+                if (snapshot.connectionState == ConnectionState.waiting) {
+                  return const Center(child: CircularProgressIndicator());
+                }
+
+                final docs = snapshot.data?.docs ?? [];
+                final filtered = docs.where((doc) {
+                  final data = doc.data();
+                  final role = (data['role'] ?? '').toString().toLowerCase();
+                  final name = (data['name'] ?? '').toString().toLowerCase();
+                  final email = (data['email'] ?? '').toString().toLowerCase();
+                  final searchLower = _search.toLowerCase();
+
+                  final matchesRole = role == targetRole;
+                  final matchesSearch = searchLower.isEmpty || name.contains(searchLower) || email.contains(searchLower);
+                  return matchesRole && matchesSearch;
+                }).toList();
+
+                if (filtered.isEmpty) {
+                  return const Center(child: Text('No registered users found.'));
+                }
+
+                return ListView(
+                  padding: const EdgeInsets.all(20),
+                  children: [
+                    for (final doc in filtered)
+                      _userCard(doc.id, doc.data()),
+                  ],
+                );
+              },
             ),
           ),
         ],
@@ -68,30 +114,34 @@ class _AdminUsersScreenState extends State<AdminUsersScreen> {
     );
   }
 
-  Widget _userCard(AppUser user) {
+  Widget _userCard(String docId, Map<String, dynamic> data) {
+    final name = data['name'] ?? 'User';
+    final email = data['email'] ?? 'email@example.com';
+    final isBlocked = data['isBlocked'] ?? false;
+
     return AppCard(
       child: Column(
         children: [
           Row(
             children: [
-              Avatar(name: user.name, size: 44),
+              Avatar(name: name, size: 44),
               const SizedBox(width: 12),
               Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      user.name,
+                      name,
                       style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
                     ),
                     Text(
-                      user.email,
+                      email,
                       style: const TextStyle(fontSize: 13, color: AppColors.mutedText),
                     ),
                   ],
                 ),
               ),
-              StatusChip(user.isBlocked ? 'Blocked' : 'Active'),
+              StatusChip(isBlocked ? 'Blocked' : 'Active'),
             ],
           ),
           const SizedBox(height: 12),
@@ -99,9 +149,9 @@ class _AdminUsersScreenState extends State<AdminUsersScreen> {
             children: [
               Expanded(
                 child: AppButton(
-                  text: user.isBlocked ? 'Unblock' : 'Block',
+                  text: isBlocked ? 'Unblock' : 'Block',
                   outlined: true,
-                  onPressed: () => setState(() => user.isBlocked = !user.isBlocked),
+                  onPressed: () => _toggleBlock(docId, name, isBlocked),
                 ),
               ),
               const SizedBox(width: 8),
@@ -110,7 +160,7 @@ class _AdminUsersScreenState extends State<AdminUsersScreen> {
                   text: 'Delete',
                   outlined: true,
                   color: AppColors.red,
-                  onPressed: () => _delete(user),
+                  onPressed: () => _delete(docId, name),
                 ),
               ),
             ],

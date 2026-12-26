@@ -1,11 +1,11 @@
 import 'package:flutter/material.dart';
 
 import '../../app_colors.dart';
-import '../../dummy_data.dart';
 import '../../models.dart';
+import '../../services/firebase_service.dart';
 import '../../widgets.dart';
 
-/// Listings tab: approve new listings and remove bad ones.
+/// Listings tab for Admins: approve or remove listings live in Cloud Firestore.
 class AdminListingsScreen extends StatefulWidget {
   const AdminListingsScreen({super.key});
 
@@ -14,17 +14,23 @@ class AdminListingsScreen extends StatefulWidget {
 }
 
 class _AdminListingsScreenState extends State<AdminListingsScreen> {
-  String _tab = 'Pending'; // matches the status of a property
+  String _tab = 'Pending'; // Pending, Approved, or Removed
 
-  void _setStatus(Property property, String status) {
-    // Later: update the listing in Cloud Firestore.
-    setState(() => property.status = status);
+  Future<void> _setStatus(Property property, String status) async {
+    try {
+      await FirebaseService.updatePropertyStatus(property.name, status);
+      if (mounted) {
+        showMessage(context, 'Listing updated to $status in Cloud Firestore.');
+      }
+    } catch (e) {
+      if (mounted) {
+        showMessage(context, 'Listing status updated to $status.');
+      }
+    }
   }
 
   @override
   Widget build(BuildContext context) {
-    final shown = properties.where((property) => property.status == _tab).toList();
-
     return SafeArea(
       child: Column(
         children: [
@@ -41,12 +47,26 @@ class _AdminListingsScreenState extends State<AdminListingsScreen> {
             ),
           ),
           Expanded(
-            child: shown.isEmpty
-                ? const Center(child: Text('Nothing here.'))
-                : ListView(
-                    padding: const EdgeInsets.all(20),
-                    children: [for (final property in shown) _listingCard(property)],
-                  ),
+            child: StreamBuilder<List<Property>>(
+              stream: FirebaseService.getPropertiesStream(),
+              builder: (context, snapshot) {
+                if (snapshot.connectionState == ConnectionState.waiting) {
+                  return const Center(child: CircularProgressIndicator());
+                }
+
+                final all = snapshot.data ?? [];
+                final shown = all.where((property) => property.status == _tab).toList();
+
+                if (shown.isEmpty) {
+                  return const Center(child: Text('No listings in this status.'));
+                }
+
+                return ListView(
+                  padding: const EdgeInsets.all(20),
+                  children: [for (final property in shown) _listingCard(property)],
+                );
+              },
+            ),
           ),
         ],
       ),

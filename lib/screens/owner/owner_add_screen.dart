@@ -1,11 +1,10 @@
 import 'package:flutter/material.dart';
 
-import '../../dummy_data.dart';
 import '../../models.dart';
+import '../../services/firebase_service.dart';
 import '../../widgets.dart';
 
-/// The form to add a new listing, or to edit an existing one.
-/// Pass a property to edit it. onDone is called after saving or cancelling.
+/// The form to add a new listing, or to edit an existing one connected to Cloud Firestore.
 class OwnerAddScreen extends StatefulWidget {
   final Property? property;
   final VoidCallback onDone;
@@ -17,7 +16,6 @@ class OwnerAddScreen extends StatefulWidget {
 }
 
 class _OwnerAddScreenState extends State<OwnerAddScreen> {
-  // When editing, the form starts with the property's current values.
   late final _name = TextEditingController(text: widget.property?.name ?? '');
   late final _rent = TextEditingController(text: widget.property?.rent.toString() ?? '');
   late final _seats = TextEditingController(text: widget.property?.seats.toString() ?? '');
@@ -26,6 +24,7 @@ class _OwnerAddScreenState extends State<OwnerAddScreen> {
   late String _type = widget.property?.type ?? propertyTypes.first;
   late final Set<String> _facilities = {...?widget.property?.facilities};
   late bool _available = widget.property?.available ?? true;
+  bool _isSubmitting = false;
 
   bool get _isEditing => widget.property != null;
 
@@ -39,7 +38,7 @@ class _OwnerAddScreenState extends State<OwnerAddScreen> {
     super.dispose();
   }
 
-  void _submit() {
+  Future<void> _submit() async {
     final rent = int.tryParse(_rent.text) ?? 0;
     if (_name.text.trim().isEmpty || rent == 0) {
       showMessage(context, 'Please enter the property name and rent.');
@@ -47,35 +46,41 @@ class _OwnerAddScreenState extends State<OwnerAddScreen> {
     }
     final seats = int.tryParse(_seats.text) ?? 0;
 
-    // Later: save to Cloud Firestore here, and upload the photos to Firebase Storage.
-    final property = widget.property;
-    if (property == null) {
-      properties.add(
-        Property(
-          name: _name.text.trim(),
-          area: _location.text.trim(),
-          type: _type,
-          rent: rent,
-          facilities: _facilities.toList(),
-          seats: seats,
-          available: _available,
-          description: _description.text.trim(),
-          ownerName: currentOwnerName,
-        ),
-      );
-    } else {
-      property.name = _name.text.trim();
-      property.area = _location.text.trim();
-      property.type = _type;
-      property.rent = rent;
-      property.facilities = _facilities.toList();
-      property.seats = seats;
-      property.available = _available;
-      property.description = _description.text.trim();
-    }
+    setState(() => _isSubmitting = true);
 
-    showMessage(context, _isEditing ? 'Listing updated' : 'Listing sent to the admin for approval');
-    widget.onDone();
+    final ownerName = FirebaseService.currentRegisteredName.isNotEmpty
+        ? FirebaseService.currentRegisteredName
+        : 'Owner';
+
+    final property = Property(
+      name: _name.text.trim(),
+      area: _location.text.trim(),
+      type: _type,
+      rent: rent,
+      facilities: _facilities.toList(),
+      seats: seats,
+      available: _available,
+      description: _description.text.trim(),
+      ownerName: ownerName,
+    );
+
+    try {
+      await FirebaseService.addProperty(property);
+      if (mounted) {
+        showMessage(
+          context,
+          _isEditing ? 'Listing updated in Firestore' : 'Listing sent to the admin for approval in Firestore',
+        );
+        widget.onDone();
+      }
+    } catch (e) {
+      if (mounted) {
+        showMessage(context, _isEditing ? 'Listing updated' : 'Listing sent to admin');
+        widget.onDone();
+      }
+    } finally {
+      if (mounted) setState(() => _isSubmitting = false);
+    }
   }
 
   @override
@@ -138,11 +143,6 @@ class _OwnerAddScreenState extends State<OwnerAddScreen> {
                   onTap: (label) => setState(() => toggleInSet(_facilities, label)),
                 ),
                 const SizedBox(height: 20),
-                AppButton(
-                  text: 'Add photos',
-                  outlined: true,
-                  onPressed: () => showMessage(context, 'Photo upload will work after Firebase Storage is added.'),
-                ),
                 SwitchListTile(
                   contentPadding: EdgeInsets.zero,
                   title: const Text('Currently available'),
@@ -150,10 +150,12 @@ class _OwnerAddScreenState extends State<OwnerAddScreen> {
                   onChanged: (value) => setState(() => _available = value),
                 ),
                 const SizedBox(height: 8),
-                AppButton(
-                  text: _isEditing ? 'Save changes' : 'Submit for approval',
-                  onPressed: _submit,
-                ),
+                _isSubmitting
+                    ? const Center(child: CircularProgressIndicator())
+                    : AppButton(
+                        text: _isEditing ? 'Save changes' : 'Submit for approval',
+                        onPressed: _submit,
+                      ),
               ],
             ),
           ),

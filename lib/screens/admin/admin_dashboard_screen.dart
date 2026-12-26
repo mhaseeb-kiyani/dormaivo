@@ -1,11 +1,11 @@
+import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/material.dart';
 
 import '../../app_colors.dart';
-import '../../dummy_data.dart';
+import '../../services/firebase_service.dart';
 import '../../widgets.dart';
 
-/// Dashboard tab: counts and the things that need the admin's attention.
-/// onOpenTab opens another tab (2 = Listings, 3 = Reports).
+/// Dashboard tab for Admins: live counts and attention items from Cloud Firestore.
 class AdminDashboardScreen extends StatelessWidget {
   final void Function(int tabIndex) onOpenTab;
 
@@ -13,65 +13,88 @@ class AdminDashboardScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final students = users.where((u) => u.role == 'Student').length;
-    final owners = users.where((u) => u.role == 'Owner').length;
-    final activeListings = properties.where((p) => p.status == 'Approved').length;
-    final pendingListings = properties.where((p) => p.status == 'Pending').length;
-    final openReports = reports.where((r) => !r.resolved).length;
-
     return SafeArea(
       child: Column(
         children: [
           const ScreenHeader(
             title: 'Dashboard',
-            subtitle: 'Platform overview',
+            subtitle: 'Platform overview live from Cloud Firestore',
             trailing: LogoutButton(),
           ),
           Expanded(
-            child: ListView(
-              padding: const EdgeInsets.all(20),
-              children: [
-                Row(
-                  children: [
-                    Expanded(child: _StatCard(label: 'Students', value: students)),
-                    const SizedBox(width: 12),
-                    Expanded(child: _StatCard(label: 'Owners', value: owners)),
-                  ],
-                ),
-                Row(
-                  children: [
-                    Expanded(child: _StatCard(label: 'Active listings', value: activeListings)),
-                    const SizedBox(width: 12),
-                    Expanded(child: _StatCard(label: 'Inquiries', value: ownerInquiries.length)),
-                  ],
-                ),
-                const SizedBox(height: 8),
-                const SectionTitle('Needs your attention'),
-                _AttentionCard(
-                  count: pendingListings,
-                  text: 'Listings waiting for approval',
-                  onTap: () => onOpenTab(2),
-                ),
-                _AttentionCard(
-                  count: openReports,
-                  text: 'Open reports and complaints',
-                  onTap: () => onOpenTab(3),
-                ),
-                const SizedBox(height: 8),
-                const SectionTitle('Recent activity'),
-                const AppCard(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text('New owner registered · 10 min ago'),
-                      SizedBox(height: 10),
-                      Text('A listing was submitted for approval · 1 hour ago'),
-                      SizedBox(height: 10),
-                      Text('A listing was reported as misleading · 3 hours ago'),
-                    ],
-                  ),
-                ),
-              ],
+            child: StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
+              stream: FirebaseService.getUsersStream(),
+              builder: (context, usersSnapshot) {
+                return StreamBuilder(
+                  stream: FirebaseService.getPropertiesStream(),
+                  builder: (context, propertiesSnapshot) {
+                    return StreamBuilder(
+                      stream: FirebaseService.getInquiriesStream(),
+                      builder: (context, inquiriesSnapshot) {
+                        return StreamBuilder(
+                          stream: FirebaseService.getReportsStream(),
+                          builder: (context, reportsSnapshot) {
+                            final userDocs = usersSnapshot.data?.docs ?? [];
+                            final studentsCount = userDocs.where((u) => (u.data()['role'] ?? '').toString().toLowerCase() == 'student').length;
+                            final ownersCount = userDocs.where((u) => (u.data()['role'] ?? '').toString().toLowerCase() == 'owner').length;
+
+                            final propertiesList = propertiesSnapshot.data ?? [];
+                            final activeListings = propertiesList.where((p) => p.status == 'Approved').length;
+                            final pendingListings = propertiesList.where((p) => p.status == 'Pending').length;
+
+                            final inquiriesCount = inquiriesSnapshot.data?.docs.length ?? 0;
+                            final openReportsCount = reportsSnapshot.data?.docs.where((r) => !(r.data()['resolved'] ?? false)).length ?? 0;
+
+                            return ListView(
+                              padding: const EdgeInsets.all(20),
+                              children: [
+                                Row(
+                                  children: [
+                                    Expanded(child: _StatCard(label: 'Students', value: studentsCount)),
+                                    const SizedBox(width: 12),
+                                    Expanded(child: _StatCard(label: 'Owners', value: ownersCount)),
+                                  ],
+                                ),
+                                Row(
+                                  children: [
+                                    Expanded(child: _StatCard(label: 'Active listings', value: activeListings)),
+                                    const SizedBox(width: 12),
+                                    Expanded(child: _StatCard(label: 'Inquiries', value: inquiriesCount)),
+                                  ],
+                                ),
+                                const SizedBox(height: 8),
+                                const SectionTitle('Needs your attention'),
+                                _AttentionCard(
+                                  count: pendingListings,
+                                  text: 'Listings waiting for approval',
+                                  onTap: () => onOpenTab(2),
+                                ),
+                                _AttentionCard(
+                                  count: openReportsCount,
+                                  text: 'Open reports and complaints',
+                                  onTap: () => onOpenTab(3),
+                                ),
+                                const SizedBox(height: 8),
+                                const SectionTitle('Recent activity'),
+                                const AppCard(
+                                  child: Column(
+                                    crossAxisAlignment: CrossAxisAlignment.start,
+                                    children: [
+                                      Text('Real-time database sync active'),
+                                      SizedBox(height: 10),
+                                      Text('Live users, listings & inquiries connected'),
+                                    ],
+                                  ),
+                                ),
+                              ],
+                            );
+                          },
+                        );
+                      },
+                    );
+                  },
+                );
+              },
             ),
           ),
         ],

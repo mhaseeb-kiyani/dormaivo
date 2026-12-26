@@ -1,10 +1,11 @@
 import 'package:flutter/material.dart';
 
-import '../../dummy_data.dart';
+import '../../models.dart';
+import '../../services/firebase_service.dart';
 import '../../widgets.dart';
 import 'property_card.dart';
 
-/// Saved tab: the places the student tapped the heart on.
+/// Saved tab: live places the student saved from Cloud Firestore.
 class SavedScreen extends StatefulWidget {
   const SavedScreen({super.key});
 
@@ -15,26 +16,34 @@ class SavedScreen extends StatefulWidget {
 class _SavedScreenState extends State<SavedScreen> {
   @override
   Widget build(BuildContext context) {
-    final saved = properties.where((p) => p.isSaved && p.status == 'Approved').toList();
-
     return SafeArea(
       child: Column(
         children: [
-          ScreenHeader(title: 'Saved places', subtitle: '${saved.length} places you liked'),
+          const ScreenHeader(title: 'Saved places', subtitle: 'Places you liked'),
           Expanded(
-            child: saved.isEmpty
-                ? const Center(child: Text('No saved places yet.'))
-                : ListView(
-                    padding: const EdgeInsets.all(20),
-                    children: [
-                      for (final property in saved)
-                        PropertyCard(
-                          property: property,
-                          showInquiryButton: true,
-                          onChanged: () => setState(() {}),
-                        ),
-                    ],
-                  ),
+            child: StreamBuilder<List<Property>>(
+              stream: FirebaseService.getPropertiesStream(),
+              builder: (context, snapshot) {
+                final all = snapshot.data ?? [];
+                final saved = all.where((p) => p.isSaved && p.status == 'Approved').toList();
+
+                if (saved.isEmpty) {
+                  return const Center(child: Text('No saved places yet. Tap the heart on a property!'));
+                }
+
+                return ListView(
+                  padding: const EdgeInsets.all(20),
+                  children: [
+                    for (final property in saved)
+                      PropertyCard(
+                        property: property,
+                        showInquiryButton: true,
+                        onChanged: () => setState(() {}),
+                      ),
+                  ],
+                );
+              },
+            ),
           ),
         ],
       ),
