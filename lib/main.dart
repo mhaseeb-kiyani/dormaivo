@@ -9,13 +9,11 @@ import 'screens/owner/owner_shell.dart';
 import 'screens/register_screen.dart';
 import 'screens/splash_screen.dart';
 import 'screens/student/student_shell.dart';
-import 'services/firebase_service.dart';
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
   try {
     await Firebase.initializeApp();
-    await FirebaseService.seedSamplePropertiesToFirestore();
   } catch (e) {
     debugPrint('Firebase initialization pending configuration: $e');
   }
