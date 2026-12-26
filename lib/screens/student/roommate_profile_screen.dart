@@ -25,9 +25,8 @@ class _RoommateProfileScreenState extends State<RoommateProfileScreen> {
   bool _isSaving = false;
 
   final Set<String> _lookingFor = {'Hostel', 'Shared flat'};
-  String _sleep = 'Early';
+  String _sleep = 'Early schedule';
   String _smoking = 'Non-smoker';
-  String _guests = 'Sometimes';
   bool _visible = true;
 
   @override
@@ -72,7 +71,6 @@ class _RoommateProfileScreenState extends State<RoommateProfileScreen> {
         'lookingFor': _lookingFor.toList(),
         'sleepSchedule': _sleep,
         'smoking': _smoking,
-        'guests': _guests,
         'visible': _visible,
       });
 
@@ -81,9 +79,9 @@ class _RoommateProfileScreenState extends State<RoommateProfileScreen> {
         widget.onSaved();
       }
     } catch (e) {
+      debugPrint('Profile Save Error: $e');
       if (mounted) {
-        showMessage(context, 'Profile saved locally.');
-        widget.onSaved();
+        showMessage(context, 'Error saving profile: ${e.toString()}');
       }
     } finally {
       if (mounted) setState(() => _isSaving = false);
@@ -107,6 +105,7 @@ class _RoommateProfileScreenState extends State<RoommateProfileScreen> {
             if (data['minBudget'] != null) _minBudget.text = data['minBudget'].toString();
             if (data['maxBudget'] != null) _maxBudget.text = data['maxBudget'].toString();
             if (data['preferredArea'] != null) _area.text = data['preferredArea'];
+            if (data['sleepSchedule'] != null) _sleep = data['sleepSchedule'];
             _initializedFromFirebase = true;
           }
         }
@@ -187,7 +186,7 @@ class _RoommateProfileScreenState extends State<RoommateProfileScreen> {
                     const SizedBox(height: 20),
                     const SectionTitle('Sleep schedule'),
                     LabelChips(
-                      labels: const ['Early', 'Flexible', 'Night owl'],
+                      labels: const ['Early schedule', 'Flexible schedule', 'Late schedule'],
                       selected: {_sleep},
                       onTap: (label) => setState(() => _sleep = label),
                     ),
@@ -197,13 +196,6 @@ class _RoommateProfileScreenState extends State<RoommateProfileScreen> {
                       labels: const ['Non-smoker', 'Smoker is okay'],
                       selected: {_smoking},
                       onTap: (label) => setState(() => _smoking = label),
-                    ),
-                    const SizedBox(height: 20),
-                    const SectionTitle('Guests in the room'),
-                    LabelChips(
-                      labels: const ['Rarely', 'Sometimes', 'Often'],
-                      selected: {_guests},
-                      onTap: (label) => setState(() => _guests = label),
                     ),
                     const SizedBox(height: 20),
                     AppCard(

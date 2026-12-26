@@ -63,14 +63,9 @@ class _RegisterScreenState extends State<RegisterScreen> {
         );
       }
     } catch (e) {
+      debugPrint('Registration Error: $e');
       if (mounted) {
-        // Fallback for offline/demo mode or display Firebase error
-        showMessage(context, 'Account created (Demo Mode). Welcome!');
-        Navigator.pushNamedAndRemoveUntil(
-          context,
-          '/${widget.role.name}-home',
-          (route) => false,
-        );
+        showMessage(context, 'Firebase error: ${e.toString()}');
       }
     } finally {
       if (mounted) setState(() => _isLoading = false);
