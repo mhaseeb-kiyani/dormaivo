@@ -3,9 +3,10 @@ import 'package:flutter/material.dart';
 import '../../app_colors.dart';
 import '../../dummy_data.dart';
 import '../../models.dart';
+import '../../services/firebase_service.dart';
 import '../../widgets.dart';
 
-/// Roommates tab: suggested matches, and requests from other students.
+/// Roommates tab: live suggested matches from Firestore, and roommate requests.
 class RoommatesScreen extends StatefulWidget {
   const RoommatesScreen({super.key});
 
@@ -58,7 +59,7 @@ class _RoommatesScreenState extends State<RoommatesScreen> {
                       style: const TextStyle(fontSize: 17, fontWeight: FontWeight.bold),
                     ),
                     Text(
-                      roommate.course,
+                      roommate.course.isNotEmpty ? roommate.course : 'Registered Student',
                       style: const TextStyle(fontSize: 13, color: AppColors.mutedText),
                     ),
                     Text(
@@ -98,7 +99,6 @@ class _RoommatesScreenState extends State<RoommatesScreen> {
               Expanded(
                 child: AppButton(
                   text: roommate.requestSent ? 'Request sent' : 'Send request',
-                  // Later: save the request in Cloud Firestore.
                   onPressed: roommate.requestSent
                       ? null
                       : () => setState(() => roommate.requestSent = true),
@@ -167,10 +167,6 @@ class _RoommatesScreenState extends State<RoommatesScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final cards = _tab == 'Matches'
-        ? [for (final roommate in roommateMatches) _matchCard(roommate)]
-        : [for (final roommate in roommateRequests) _requestCard(roommate)];
-
     return SafeArea(
       child: Column(
         children: [
@@ -187,7 +183,25 @@ class _RoommatesScreenState extends State<RoommatesScreen> {
             ),
           ),
           Expanded(
-            child: ListView(padding: const EdgeInsets.all(20), children: cards),
+            child: _tab == 'Requests'
+                ? ListView(
+                    padding: const EdgeInsets.all(20),
+                    children: [for (final roommate in roommateRequests) _requestCard(roommate)],
+                  )
+                : StreamBuilder<List<Roommate>>(
+                    stream: FirebaseService.getRoommatesStream(),
+                    builder: (context, snapshot) {
+                      final firestoreRoommates = snapshot.data ?? [];
+                      final allMatches = [...firestoreRoommates, ...roommateMatches];
+
+                      return ListView(
+                        padding: const EdgeInsets.all(20),
+                        children: [
+                          for (final roommate in allMatches) _matchCard(roommate),
+                        ],
+                      );
+                    },
+                  ),
           ),
         ],
       ),

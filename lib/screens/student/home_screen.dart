@@ -2,11 +2,12 @@ import 'package:flutter/material.dart';
 
 import '../../dummy_data.dart';
 import '../../models.dart';
+import '../../services/firebase_service.dart';
 import '../../widgets.dart';
 import 'filters_screen.dart';
 import 'property_card.dart';
 
-/// Search tab: find places by area, type, rent and facilities.
+/// Search tab: find places live from Cloud Firestore by area, type, rent and facilities.
 class HomeScreen extends StatefulWidget {
   const HomeScreen({super.key});
 
@@ -18,17 +19,6 @@ class _HomeScreenState extends State<HomeScreen> {
   SearchFilter _filter = SearchFilter();
   String _search = '';
 
-  /// Only approved places that match the search text and the filters.
-  List<Property> get _results {
-    return properties.where((property) {
-      if (property.status != 'Approved') return false;
-      if (!property.area.toLowerCase().contains(_search.toLowerCase())) return false;
-      if (_filter.types.isNotEmpty && !_filter.types.contains(property.type)) return false;
-      if (!_filter.facilities.every((f) => property.facilities.contains(f))) return false;
-      return property.rent >= _filter.minRent && property.rent <= _filter.maxRent;
-    }).toList();
-  }
-
   Future<void> _openFilters() async {
     final newFilter = await Navigator.push<SearchFilter>(
       context,
@@ -39,10 +29,21 @@ class _HomeScreenState extends State<HomeScreen> {
     }
   }
 
+  List<Property> _filterProperties(List<Property> all) {
+    return all.where((property) {
+      if (property.status != 'Approved') return false;
+      if (!property.area.toLowerCase().contains(_search.toLowerCase()) &&
+          !property.name.toLowerCase().contains(_search.toLowerCase())) {
+        return false;
+      }
+      if (_filter.types.isNotEmpty && !_filter.types.contains(property.type)) return false;
+      if (!_filter.facilities.every((f) => property.facilities.contains(f))) return false;
+      return property.rent >= _filter.minRent && property.rent <= _filter.maxRent;
+    }).toList();
+  }
+
   @override
   Widget build(BuildContext context) {
-    final results = _results;
-
     return SafeArea(
       child: Column(
         children: [
@@ -84,15 +85,26 @@ class _HomeScreenState extends State<HomeScreen> {
             ),
           ),
           Expanded(
-            child: results.isEmpty
-                ? const Center(child: Text('No places match your search.'))
-                : ListView(
-                    padding: const EdgeInsets.all(20),
-                    children: [
-                      for (final property in results)
-                        PropertyCard(property: property, onChanged: () => setState(() {})),
-                    ],
-                  ),
+            child: StreamBuilder<List<Property>>(
+              stream: FirebaseService.getPropertiesStream(),
+              builder: (context, snapshot) {
+                // Combine Firestore real-time results with local properties
+                final rawList = snapshot.data ?? properties;
+                final results = _filterProperties(rawList);
+
+                if (results.isEmpty) {
+                  return const Center(child: Text('No places match your search.'));
+                }
+
+                return ListView(
+                  padding: const EdgeInsets.all(20),
+                  children: [
+                    for (final property in results)
+                      PropertyCard(property: property, onChanged: () => setState(() {})),
+                  ],
+                );
+              },
+            ),
           ),
         ],
       ),

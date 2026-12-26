@@ -1,11 +1,10 @@
 import 'package:flutter/material.dart';
 
 import '../../app_colors.dart';
-import '../../dummy_data.dart';
-import '../../models.dart';
+import '../../services/firebase_service.dart';
 import '../../widgets.dart';
 
-/// Inquiries tab: the requests the student sent, with their status.
+/// Inquiries tab for Students: real-time requests sent to property owners via Cloud Firestore.
 class InquiriesScreen extends StatefulWidget {
   const InquiriesScreen({super.key});
 
@@ -18,10 +17,6 @@ class _InquiriesScreenState extends State<InquiriesScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final shown = studentInquiries
-        .where((inquiry) => _tab == 'All' || inquiry.status == _tab)
-        .toList();
-
     return SafeArea(
       child: Column(
         children: [
@@ -38,24 +33,44 @@ class _InquiriesScreenState extends State<InquiriesScreen> {
             ),
           ),
           Expanded(
-            child: ListView(
-              padding: const EdgeInsets.all(20),
-              children: [for (final inquiry in shown) _InquiryCard(inquiry: inquiry)],
+            child: StreamBuilder(
+              stream: FirebaseService.getInquiriesStream(),
+              builder: (context, snapshot) {
+                if (snapshot.connectionState == ConnectionState.waiting) {
+                  return const Center(child: CircularProgressIndicator());
+                }
+
+                final docs = snapshot.data?.docs ?? [];
+                final filtered = docs.where((doc) {
+                  final data = doc.data();
+                  final status = data['status'] ?? 'Pending';
+                  return _tab == 'All' || status == _tab;
+                }).toList();
+
+                if (filtered.isEmpty) {
+                  return const Center(child: Text('No inquiries sent yet.'));
+                }
+
+                return ListView(
+                  padding: const EdgeInsets.all(20),
+                  children: [
+                    for (final doc in filtered)
+                      _inquiryCard(doc.data()),
+                  ],
+                );
+              },
             ),
           ),
         ],
       ),
     );
   }
-}
 
-class _InquiryCard extends StatelessWidget {
-  final Inquiry inquiry;
+  Widget _inquiryCard(Map<String, dynamic> data) {
+    final propertyName = data['propertyName'] ?? 'Property';
+    final message = data['message'] ?? '';
+    final status = data['status'] ?? 'Pending';
 
-  const _InquiryCard({required this.inquiry});
-
-  @override
-  Widget build(BuildContext context) {
     return AppCard(
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -77,21 +92,21 @@ class _InquiryCard extends StatelessWidget {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      inquiry.propertyName,
+                      propertyName,
                       style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
                     ),
-                    Text(
-                      inquiry.time,
-                      style: const TextStyle(fontSize: 13, color: AppColors.mutedText),
+                    const Text(
+                      'Sent to Owner',
+                      style: TextStyle(fontSize: 13, color: AppColors.mutedText),
                     ),
                   ],
                 ),
               ),
-              StatusChip(inquiry.status),
+              StatusChip(status),
             ],
           ),
           const SizedBox(height: 10),
-          Text(inquiry.message, style: const TextStyle(color: AppColors.mutedText)),
+          Text(message, style: const TextStyle(color: AppColors.mutedText)),
         ],
       ),
     );
