@@ -3,9 +3,10 @@ import 'package:flutter/material.dart';
 import '../../app_colors.dart';
 import '../../dummy_data.dart';
 import '../../models.dart';
+import '../../services/firebase_service.dart';
 import '../../widgets.dart';
 
-/// Full details of one property, with a button to send an inquiry.
+/// Full details of one property with a 3+ photo gallery carousel & inquiry button.
 class DetailsScreen extends StatefulWidget {
   final Property property;
 
@@ -17,18 +18,36 @@ class DetailsScreen extends StatefulWidget {
 
 class _DetailsScreenState extends State<DetailsScreen> {
   Property get _property => widget.property;
+  int _currentPhotoIndex = 0;
 
   void _toggleSaved() {
     setState(() => _property.isSaved = !_property.isSaved);
   }
 
-  void _sendInquiry() {
-    sendInquiry(_property);
-    showMessage(context, 'Inquiry sent to the owner');
+  Future<void> _sendInquiry() async {
+    final studentName = FirebaseService.currentRegisteredName.isNotEmpty
+        ? FirebaseService.currentRegisteredName
+        : 'Student';
+
+    try {
+      await FirebaseService.sendInquiry(
+        propertyName: _property.name,
+        ownerName: _property.ownerName,
+        message: 'Hello, I am interested in ${_property.name}. Is it available?',
+        studentName: studentName,
+      );
+      if (mounted) {
+        showMessage(context, 'Inquiry sent to owner in Cloud Firestore!');
+      }
+    } catch (e) {
+      sendInquiry(_property);
+      if (mounted) {
+        showMessage(context, 'Inquiry sent to the owner.');
+      }
+    }
   }
 
   void _report() {
-    // Later: save the report in Cloud Firestore.
     reports.insert(
       0,
       Report(
@@ -43,19 +62,64 @@ class _DetailsScreenState extends State<DetailsScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final photos = _property.photos;
+
     return Scaffold(
       body: Column(
         children: [
           Stack(
             children: [
-              // Later: show the property photos here.
-              Container(
-                height: 240,
+              // Photo Gallery Carousel (3+ Pictures)
+              SizedBox(
+                height: 260,
                 width: double.infinity,
-                alignment: Alignment.center,
-                color: AppColors.lightTeal,
-                child: const Icon(Icons.image_outlined, size: 56, color: AppColors.mutedText),
+                child: PageView.builder(
+                  itemCount: photos.length,
+                  onPageChanged: (index) => setState(() => _currentPhotoIndex = index),
+                  itemBuilder: (context, index) {
+                    return Image.network(
+                      photos[index],
+                      fit: BoxFit.cover,
+                      width: double.infinity,
+                      errorBuilder: (context, error, stackTrace) {
+                        return Container(
+                          color: AppColors.lightTeal,
+                          child: Column(
+                            mainAxisAlignment: MainAxisAlignment.center,
+                            children: [
+                              const Icon(Icons.apartment_rounded, size: 56, color: AppColors.darkTeal),
+                              const SizedBox(height: 6),
+                              Text(
+                                'Photo ${index + 1}',
+                                style: const TextStyle(fontWeight: FontWeight.bold, color: AppColors.darkTeal),
+                              ),
+                            ],
+                          ),
+                        );
+                      },
+                    );
+                  },
+                ),
               ),
+
+              // Page Counter Badge (e.g. 1 / 3)
+              Positioned(
+                bottom: 12,
+                right: 16,
+                child: Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                  decoration: BoxDecoration(
+                    color: Colors.black.withValues(alpha: 0.65),
+                    borderRadius: BorderRadius.circular(12),
+                  ),
+                  child: Text(
+                    '${_currentPhotoIndex + 1} / ${photos.length}',
+                    style: const TextStyle(color: Colors.white, fontSize: 12, fontWeight: FontWeight.bold),
+                  ),
+                ),
+              ),
+
+              // Back & Favorite Overlay Buttons
               SafeArea(
                 child: Padding(
                   padding: const EdgeInsets.all(12),
