@@ -231,10 +231,10 @@ class FirebaseService {
   }
 
   // ===========================================================================
-  // INQUIRIES & REPORTS (FIRESTORE)
+  // INQUIRIES, ROOMMATES & ROOMMATE REQUESTS (FIRESTORE)
   // ===========================================================================
 
-  /// Student sends a new inquiry to Firestore (saved in a shared database collection).
+  /// Student sends a new inquiry to Firestore.
   static Future<void> sendInquiry({
     required String propertyName,
     required String ownerName,
@@ -251,34 +251,64 @@ class FirebaseService {
     });
   }
 
-  /// Stream of all inquiries for the current user or owner.
+  /// Stream of all inquiries.
   static Stream<QuerySnapshot<Map<String, dynamic>>> getInquiriesStream() {
     return _db.collection('inquiries').snapshots();
   }
 
-  /// Owner updates an inquiry's status (Accepted / Rejected) in Cloud Firestore.
+  /// Owner updates an inquiry's status in Cloud Firestore.
   static Future<void> updateInquiryStatus(String docId, String status) async {
     await _db.collection('inquiries').doc(docId).update({'status': status});
   }
 
-  /// Stream of registered roommate users from Cloud Firestore.
+  /// Stream of registered roommate users from Cloud Firestore (excluding current user).
   static Stream<List<Roommate>> getRoommatesStream() {
+    final currentUid = _auth.currentUser?.uid;
+    final currentName = currentRegisteredName.toLowerCase();
+
     return _db.collection('users').where('role', isEqualTo: 'student').snapshots().map((snapshot) {
-      return snapshot.docs.map((doc) {
-        final data = doc.data();
-        final minB = data['minBudget'] ?? 15000;
-        final maxB = data['maxBudget'] ?? 20000;
-        final prefArea = data['preferredArea'] ?? 'Islamabad';
-        return Roommate(
-          name: data['name'] ?? 'Student',
-          course: data['course'] ?? 'Student',
-          budget: 'Rs $minB - $maxB',
-          area: prefArea,
-          tags: List<String>.from(data['lookingFor'] ?? ['Hostel']),
-          match: '4 of 5 match',
-        );
-      }).toList();
+      return snapshot.docs
+          .where((doc) {
+            if (currentUid != null && doc.id == currentUid) return false;
+            final name = (doc.data()['name'] ?? '').toString().toLowerCase();
+            if (currentName.isNotEmpty && name == currentName) return false;
+            return true;
+          })
+          .map((doc) {
+            final data = doc.data();
+            final minB = data['minBudget'] ?? 15000;
+            final maxB = data['maxBudget'] ?? 20000;
+            final prefArea = data['preferredArea'] ?? 'Islamabad';
+            return Roommate(
+              name: data['name'] ?? 'Student',
+              course: data['course'] ?? 'Student',
+              budget: 'Rs $minB - $maxB',
+              area: prefArea,
+              tags: List<String>.from(data['lookingFor'] ?? ['Hostel']),
+              match: '4 of 5 match',
+            );
+          }).toList();
     });
+  }
+
+  /// Student sends a roommate request to Firestore.
+  static Future<void> sendRoommateRequest(String targetStudentName) async {
+    await _db.collection('roommate_requests').add({
+      'senderName': currentRegisteredName.isNotEmpty ? currentRegisteredName : 'Student',
+      'receiverName': targetStudentName,
+      'status': 'Pending',
+      'createdAt': FieldValue.serverTimestamp(),
+    });
+  }
+
+  /// Stream of roommate requests for the current user from Cloud Firestore.
+  static Stream<QuerySnapshot<Map<String, dynamic>>> getRoommateRequestsStream() {
+    return _db.collection('roommate_requests').snapshots();
+  }
+
+  /// Accept or reject a roommate request in Cloud Firestore.
+  static Future<void> updateRoommateRequestStatus(String docId, String status) async {
+    await _db.collection('roommate_requests').doc(docId).update({'status': status});
   }
 
   /// Stream of complaint and report documents from Cloud Firestore.

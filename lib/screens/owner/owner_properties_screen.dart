@@ -66,13 +66,23 @@ class _OwnerPropertiesScreenState extends State<OwnerPropertiesScreen> {
 
                 final allProperties = snapshot.data ?? [];
                 final myName = FirebaseService.currentRegisteredName.toLowerCase();
+
                 final mine = allProperties.where((p) {
-                  if (myName.isEmpty) return true;
+                  if (myName.isEmpty) return false;
                   return p.ownerName.toLowerCase() == myName || p.ownerName.toLowerCase().contains(myName);
                 }).toList();
 
                 if (mine.isEmpty) {
-                  return const Center(child: Text('You have no listings yet in Firestore.'));
+                  return const Center(
+                    child: Padding(
+                      padding: EdgeInsets.all(24),
+                      child: Text(
+                        'You have no listings yet in Firestore.\nTap "Add listing" to create one!',
+                        textAlign: TextAlign.center,
+                        style: TextStyle(color: Colors.grey, height: 1.4),
+                      ),
+                    ),
+                  );
                 }
 
                 return ListView(
