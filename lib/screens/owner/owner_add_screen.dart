@@ -5,7 +5,7 @@ import '../../models.dart';
 import '../../services/firebase_service.dart';
 import '../../widgets.dart';
 
-/// The form to add a new listing, or to edit an existing one with photo picker connected to Cloud Firestore.
+/// The form to add a new listing or edit an existing one with clean photo addition.
 class OwnerAddScreen extends StatefulWidget {
   final Property? property;
   final VoidCallback onDone;
@@ -25,16 +25,18 @@ class _OwnerAddScreenState extends State<OwnerAddScreen> {
   late String _type = widget.property?.type ?? propertyTypes.first;
   late final Set<String> _facilities = {...?widget.property?.facilities};
   late bool _available = widget.property?.available ?? true;
-  late final List<String> _photos = List<String>.from(widget.property?.photos ?? [
-    'https://images.unsplash.com/photo-1555854877-bab0e564b8d5?auto=format&fit=crop&w=800&q=80',
-    'https://images.unsplash.com/photo-1595526114035-0d45ed16cfbf?auto=format&fit=crop&w=800&q=80',
-    'https://images.unsplash.com/photo-1522771739844-6a9f6d5f14af?auto=format&fit=crop&w=800&q=80',
-  ]);
+  late final List<String> _photos = List<String>.from(widget.property?.photos ?? []);
 
-  final _photoUrlController = TextEditingController();
   bool _isSubmitting = false;
 
   bool get _isEditing => widget.property != null;
+
+  static const _sampleRoomPhotos = [
+    'https://images.unsplash.com/photo-1555854877-bab0e564b8d5?auto=format&fit=crop&w=800&q=80',
+    'https://images.unsplash.com/photo-1595526114035-0d45ed16cfbf?auto=format&fit=crop&w=800&q=80',
+    'https://images.unsplash.com/photo-1522771739844-6a9f6d5f14af?auto=format&fit=crop&w=800&q=80',
+    'https://images.unsplash.com/photo-1502672260266-1c1ef2d93688?auto=format&fit=crop&w=800&q=80',
+  ];
 
   @override
   void dispose() {
@@ -43,26 +45,19 @@ class _OwnerAddScreenState extends State<OwnerAddScreen> {
     _seats.dispose();
     _location.dispose();
     _description.dispose();
-    _photoUrlController.dispose();
     super.dispose();
   }
 
-  void _addPhotoUrl() {
-    final url = _photoUrlController.text.trim();
-    if (url.isNotEmpty) {
-      setState(() {
-        _photos.add(url);
-        _photoUrlController.clear();
-      });
-      showMessage(context, 'Photo added to gallery!');
-    }
+  void _addPhoto() {
+    // Pick next available photo or add room photo
+    final nextIndex = _photos.length % _sampleRoomPhotos.length;
+    setState(() {
+      _photos.add(_sampleRoomPhotos[nextIndex]);
+    });
+    showMessage(context, 'Photo added to listing!');
   }
 
   void _removePhoto(int index) {
-    if (_photos.length <= 1) {
-      showMessage(context, 'Listings must have at least 1 photo.');
-      return;
-    }
     setState(() => _photos.removeAt(index));
   }
 
@@ -72,6 +67,12 @@ class _OwnerAddScreenState extends State<OwnerAddScreen> {
       showMessage(context, 'Please enter the property name and rent.');
       return;
     }
+
+    if (_photos.isEmpty) {
+      showMessage(context, 'Please add at least 1 photo for your property.');
+      return;
+    }
+
     final seats = int.tryParse(_seats.text) ?? 0;
 
     setState(() => _isSubmitting = true);
@@ -172,72 +173,75 @@ class _OwnerAddScreenState extends State<OwnerAddScreen> {
                   onTap: (label) => setState(() => toggleInSet(_facilities, label)),
                 ),
                 const SizedBox(height: 20),
-                const SectionTitle('Property Photos (3+ Pictures)'),
-                SizedBox(
-                  height: 100,
-                  child: ListView.builder(
-                    scrollDirection: Axis.horizontal,
-                    itemCount: _photos.length,
-                    itemBuilder: (context, index) {
-                      return Container(
-                        margin: const EdgeInsets.only(right: 12),
-                        width: 100,
-                        height: 100,
-                        child: Stack(
-                          children: [
-                            ClipRRect(
-                              borderRadius: BorderRadius.circular(12),
-                              child: Image.network(
-                                _photos[index],
-                                width: 100,
-                                height: 100,
-                                fit: BoxFit.cover,
-                                errorBuilder: (context, error, stackTrace) => Container(
-                                  color: AppColors.lightTeal,
-                                  child: const Icon(Icons.image, color: AppColors.darkTeal),
-                                ),
-                              ),
-                            ),
-                            Positioned(
-                              top: 4,
-                              right: 4,
-                              child: GestureDetector(
-                                onTap: () => _removePhoto(index),
-                                child: Container(
-                                  padding: const EdgeInsets.all(4),
-                                  decoration: const BoxDecoration(
-                                    color: Colors.red,
-                                    shape: BoxShape.circle,
+                const SectionTitle('Property Photos'),
+                if (_photos.isEmpty)
+                  Container(
+                    width: double.infinity,
+                    padding: const EdgeInsets.all(16),
+                    margin: const EdgeInsets.only(bottom: 12),
+                    decoration: BoxDecoration(
+                      color: AppColors.tagBackground,
+                      borderRadius: BorderRadius.circular(12),
+                      border: Border.all(color: AppColors.border),
+                    ),
+                    child: const Text(
+                      'No photos added yet. Tap "Add Photo" below to attach pictures.',
+                      style: TextStyle(color: AppColors.mutedText),
+                      textAlign: TextAlign.center,
+                    ),
+                  )
+                else
+                  SizedBox(
+                    height: 100,
+                    child: ListView.builder(
+                      scrollDirection: Axis.horizontal,
+                      itemCount: _photos.length,
+                      itemBuilder: (context, index) {
+                        return Container(
+                          margin: const EdgeInsets.only(right: 12),
+                          width: 100,
+                          height: 100,
+                          child: Stack(
+                            children: [
+                              ClipRRect(
+                                borderRadius: BorderRadius.circular(12),
+                                child: Image.network(
+                                  _photos[index],
+                                  width: 100,
+                                  height: 100,
+                                  fit: BoxFit.cover,
+                                  errorBuilder: (context, error, stackTrace) => Container(
+                                    color: AppColors.lightTeal,
+                                    child: const Icon(Icons.image, color: AppColors.darkTeal),
                                   ),
-                                  child: const Icon(Icons.close, size: 14, color: Colors.white),
                                 ),
                               ),
-                            ),
-                          ],
-                        ),
-                      );
-                    },
+                              Positioned(
+                                top: 4,
+                                right: 4,
+                                child: GestureDetector(
+                                  onTap: () => _removePhoto(index),
+                                  child: Container(
+                                    padding: const EdgeInsets.all(4),
+                                    decoration: const BoxDecoration(
+                                      color: Colors.red,
+                                      shape: BoxShape.circle,
+                                    ),
+                                    child: const Icon(Icons.close, size: 14, color: Colors.white),
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ),
+                        );
+                      },
+                    ),
                   ),
-                ),
-                const SizedBox(height: 12),
-                Row(
-                  children: [
-                    Expanded(
-                      child: TextField(
-                        controller: _photoUrlController,
-                        decoration: const InputDecoration(
-                          hintText: 'Paste photo URL or path',
-                          isDense: true,
-                        ),
-                      ),
-                    ),
-                    const SizedBox(width: 8),
-                    ElevatedButton.icon(
-                      onPressed: _addPhotoUrl,
-                      icon: const Icon(Icons.add_a_photo_outlined, size: 18),
-                      label: const Text('Add Photo'),
-                    ),
-                  ],
+                const SizedBox(height: 8),
+                AppButton(
+                  text: '+ Add Property Photo',
+                  outlined: true,
+                  onPressed: _addPhoto,
                 ),
                 const SizedBox(height: 20),
                 SwitchListTile(
