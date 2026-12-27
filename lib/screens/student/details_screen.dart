@@ -1,3 +1,4 @@
+import 'dart:io';
 import 'package:flutter/material.dart';
 
 import '../../app_colors.dart';
@@ -6,7 +7,7 @@ import '../../models.dart';
 import '../../services/firebase_service.dart';
 import '../../widgets.dart';
 
-/// Full details of one property with a 3+ photo gallery carousel & inquiry button.
+/// Full details of one property with a photo gallery carousel & inquiry button.
 class DetailsScreen extends StatefulWidget {
   final Property property;
 
@@ -60,6 +61,40 @@ class _DetailsScreenState extends State<DetailsScreen> {
     showMessage(context, 'Thank you. The admin will review this listing.');
   }
 
+  Widget _buildPhotoView(String photoPath, int index) {
+    if (photoPath.startsWith('http://') || photoPath.startsWith('https://')) {
+      return Image.network(
+        photoPath,
+        fit: BoxFit.cover,
+        width: double.infinity,
+        errorBuilder: (context, error, stackTrace) => _fallbackPhoto(index),
+      );
+    }
+    return Image.file(
+      File(photoPath),
+      fit: BoxFit.cover,
+      width: double.infinity,
+      errorBuilder: (context, error, stackTrace) => _fallbackPhoto(index),
+    );
+  }
+
+  Widget _fallbackPhoto(int index) {
+    return Container(
+      color: AppColors.lightTeal,
+      child: Column(
+        mainAxisAlignment: MainAxisAlignment.center,
+        children: [
+          const Icon(Icons.apartment_rounded, size: 56, color: AppColors.darkTeal),
+          const SizedBox(height: 6),
+          Text(
+            'Photo ${index + 1}',
+            style: const TextStyle(fontWeight: FontWeight.bold, color: AppColors.darkTeal),
+          ),
+        ],
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final photos = _property.photos;
@@ -69,55 +104,38 @@ class _DetailsScreenState extends State<DetailsScreen> {
         children: [
           Stack(
             children: [
-              // Photo Gallery Carousel (3+ Pictures)
+              // Photo Gallery Carousel
               SizedBox(
                 height: 260,
                 width: double.infinity,
-                child: PageView.builder(
-                  itemCount: photos.length,
-                  onPageChanged: (index) => setState(() => _currentPhotoIndex = index),
-                  itemBuilder: (context, index) {
-                    return Image.network(
-                      photos[index],
-                      fit: BoxFit.cover,
-                      width: double.infinity,
-                      errorBuilder: (context, error, stackTrace) {
-                        return Container(
-                          color: AppColors.lightTeal,
-                          child: Column(
-                            mainAxisAlignment: MainAxisAlignment.center,
-                            children: [
-                              const Icon(Icons.apartment_rounded, size: 56, color: AppColors.darkTeal),
-                              const SizedBox(height: 6),
-                              Text(
-                                'Photo ${index + 1}',
-                                style: const TextStyle(fontWeight: FontWeight.bold, color: AppColors.darkTeal),
-                              ),
-                            ],
-                          ),
-                        );
-                      },
-                    );
-                  },
-                ),
+                child: photos.isEmpty
+                    ? _fallbackPhoto(0)
+                    : PageView.builder(
+                        itemCount: photos.length,
+                        onPageChanged: (index) => setState(() => _currentPhotoIndex = index),
+                        itemBuilder: (context, index) {
+                          return _buildPhotoView(photos[index], index);
+                        },
+                      ),
               ),
 
               // Page Counter Badge (e.g. 1 / 3)
-              Positioned(
-                bottom: 12,
-                right: 16,
-                child: Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-                  decoration: BoxDecoration(
-                    color: Colors.black.withValues(alpha: 0.65),
-                    borderRadius: BorderRadius.circular(12),
-                  ),
-                  child: Text(
-                    '${_currentPhotoIndex + 1} / ${photos.length}',
-                    style: const TextStyle(color: Colors.white, fontSize: 12, fontWeight: FontWeight.bold),
+              if (photos.isNotEmpty)
+                Positioned(
+                  bottom: 12,
+                  right: 16,
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                    decoration: BoxDecoration(
+                      color: Colors.black.withValues(alpha: 0.65),
+                      borderRadius: BorderRadius.circular(12),
+                    ),
+                    child: Text(
+                      '${_currentPhotoIndex + 1} / ${photos.length}',
+                      style: const TextStyle(color: Colors.white, fontSize: 12, fontWeight: FontWeight.bold),
+                    ),
                   ),
                 ),
-              ),
 
               // Back & Favorite Overlay Buttons
               SafeArea(

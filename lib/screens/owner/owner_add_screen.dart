@@ -1,11 +1,13 @@
+import 'dart:io';
 import 'package:flutter/material.dart';
+import 'package:image_picker/image_picker.dart';
 
 import '../../app_colors.dart';
 import '../../models.dart';
 import '../../services/firebase_service.dart';
 import '../../widgets.dart';
 
-/// The form to add a new listing or edit an existing one with clean photo addition.
+/// The form to add a new listing or edit an existing one with Phone Gallery Image Picker.
 class OwnerAddScreen extends StatefulWidget {
   final Property? property;
   final VoidCallback onDone;
@@ -31,13 +33,6 @@ class _OwnerAddScreenState extends State<OwnerAddScreen> {
 
   bool get _isEditing => widget.property != null;
 
-  static const _sampleRoomPhotos = [
-    'https://images.unsplash.com/photo-1555854877-bab0e564b8d5?auto=format&fit=crop&w=800&q=80',
-    'https://images.unsplash.com/photo-1595526114035-0d45ed16cfbf?auto=format&fit=crop&w=800&q=80',
-    'https://images.unsplash.com/photo-1522771739844-6a9f6d5f14af?auto=format&fit=crop&w=800&q=80',
-    'https://images.unsplash.com/photo-1502672260266-1c1ef2d93688?auto=format&fit=crop&w=800&q=80',
-  ];
-
   @override
   void dispose() {
     _name.dispose();
@@ -48,17 +43,58 @@ class _OwnerAddScreenState extends State<OwnerAddScreen> {
     super.dispose();
   }
 
-  void _addPhoto() {
-    // Pick next available photo or add room photo
-    final nextIndex = _photos.length % _sampleRoomPhotos.length;
-    setState(() {
-      _photos.add(_sampleRoomPhotos[nextIndex]);
-    });
-    showMessage(context, 'Photo added to listing!');
+  Future<void> _addPhotoFromGallery() async {
+    try {
+      final picker = ImagePicker();
+      final XFile? pickedFile = await picker.pickImage(
+        source: ImageSource.gallery,
+        imageQuality: 80,
+      );
+
+      if (pickedFile != null) {
+        setState(() {
+          _photos.add(pickedFile.path);
+        });
+        if (mounted) {
+          showMessage(context, 'Photo selected from Gallery!');
+        }
+      }
+    } catch (e) {
+      if (mounted) {
+        showMessage(context, 'Could not open gallery.');
+      }
+    }
   }
 
   void _removePhoto(int index) {
     setState(() => _photos.removeAt(index));
+  }
+
+  Widget _buildPhotoThumbnail(String photoPath) {
+    if (photoPath.startsWith('http://') || photoPath.startsWith('https://')) {
+      return Image.network(
+        photoPath,
+        width: 100,
+        height: 100,
+        fit: BoxFit.cover,
+        errorBuilder: (context, error, stackTrace) => _fallbackThumbnail(),
+      );
+    }
+    return Image.file(
+      File(photoPath),
+      width: 100,
+      height: 100,
+      fit: BoxFit.cover,
+      errorBuilder: (context, error, stackTrace) => _fallbackThumbnail(),
+    );
+  }
+
+  Widget _fallbackThumbnail() {
+    return Container(
+      color: AppColors.lightTeal,
+      alignment: Alignment.center,
+      child: const Icon(Icons.apartment, color: AppColors.darkTeal, size: 32),
+    );
   }
 
   Future<void> _submit() async {
@@ -69,7 +105,7 @@ class _OwnerAddScreenState extends State<OwnerAddScreen> {
     }
 
     if (_photos.isEmpty) {
-      showMessage(context, 'Please add at least 1 photo for your property.');
+      showMessage(context, 'Please pick at least 1 photo from your gallery.');
       return;
     }
 
@@ -173,7 +209,7 @@ class _OwnerAddScreenState extends State<OwnerAddScreen> {
                   onTap: (label) => setState(() => toggleInSet(_facilities, label)),
                 ),
                 const SizedBox(height: 20),
-                const SectionTitle('Property Photos'),
+                const SectionTitle('Property Photos from Phone'),
                 if (_photos.isEmpty)
                   Container(
                     width: double.infinity,
@@ -185,7 +221,7 @@ class _OwnerAddScreenState extends State<OwnerAddScreen> {
                       border: Border.all(color: AppColors.border),
                     ),
                     child: const Text(
-                      'No photos added yet. Tap "Add Photo" below to attach pictures.',
+                      'No photos attached yet. Tap "Pick Photo from Gallery" below!',
                       style: TextStyle(color: AppColors.mutedText),
                       textAlign: TextAlign.center,
                     ),
@@ -205,16 +241,7 @@ class _OwnerAddScreenState extends State<OwnerAddScreen> {
                             children: [
                               ClipRRect(
                                 borderRadius: BorderRadius.circular(12),
-                                child: Image.network(
-                                  _photos[index],
-                                  width: 100,
-                                  height: 100,
-                                  fit: BoxFit.cover,
-                                  errorBuilder: (context, error, stackTrace) => Container(
-                                    color: AppColors.lightTeal,
-                                    child: const Icon(Icons.image, color: AppColors.darkTeal),
-                                  ),
-                                ),
+                                child: _buildPhotoThumbnail(_photos[index]),
                               ),
                               Positioned(
                                 top: 4,
@@ -239,9 +266,9 @@ class _OwnerAddScreenState extends State<OwnerAddScreen> {
                   ),
                 const SizedBox(height: 8),
                 AppButton(
-                  text: '+ Add Property Photo',
+                  text: '📷 Pick Photo from Gallery',
                   outlined: true,
-                  onPressed: _addPhoto,
+                  onPressed: _addPhotoFromGallery,
                 ),
                 const SizedBox(height: 20),
                 SwitchListTile(
