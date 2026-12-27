@@ -159,14 +159,18 @@ class FirebaseService {
           available: data['available'] ?? true,
           status: data['status'] ?? 'Pending',
           isSaved: data['isSaved'] ?? false,
-          photos: List<String>.from(data['photos'] ?? const [
-            'https://images.unsplash.com/photo-1555854877-bab0e564b8d5?auto=format&fit=crop&w=800&q=80',
-            'https://images.unsplash.com/photo-1595526114035-0d45ed16cfbf?auto=format&fit=crop&w=800&q=80',
-            'https://images.unsplash.com/photo-1522771739844-6a9f6d5f14af?auto=format&fit=crop&w=800&q=80',
-          ]),
+          photos: List<String>.from(data['photos'] ?? const []),
         );
       }).toList();
     });
+  }
+
+  /// Updates a property's favorite/saved status in Cloud Firestore.
+  static Future<void> togglePropertySaved(String propertyName, bool isSaved) async {
+    final query = await _db.collection('properties').where('name', isEqualTo: propertyName).get();
+    for (final doc in query.docs) {
+      await doc.reference.update({'isSaved': isSaved});
+    }
   }
 
   /// Owner submits a new property listing to Firestore.

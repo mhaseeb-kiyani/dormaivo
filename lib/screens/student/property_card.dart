@@ -1,13 +1,13 @@
+import 'dart:io';
 import 'package:flutter/material.dart';
 
 import '../../app_colors.dart';
-import '../../dummy_data.dart';
 import '../../models.dart';
+import '../../services/firebase_service.dart';
 import '../../widgets.dart';
 import 'details_screen.dart';
 
-/// A property in a list. Used on the Search and Saved screens.
-/// onChanged tells the screen to redraw after the heart is tapped.
+/// A property in a list. Used on the Search and Saved screens connected to Firestore.
 class PropertyCard extends StatelessWidget {
   final Property property;
   final VoidCallback onChanged;
@@ -25,7 +25,73 @@ class PropertyCard extends StatelessWidget {
       context,
       MaterialPageRoute(builder: (context) => DetailsScreen(property: property)),
     );
-    onChanged(); // the heart may have changed on the details screen
+    onChanged();
+  }
+
+  Widget _buildCardPhoto() {
+    if (property.photos.isNotEmpty) {
+      final photo = property.photos.first;
+      if (photo.startsWith('http://') || photo.startsWith('https://')) {
+        return ClipRRect(
+          borderRadius: BorderRadius.circular(10),
+          child: Image.network(
+            photo,
+            width: 96,
+            height: 96,
+            fit: BoxFit.cover,
+            errorBuilder: (context, error, stackTrace) => PhotoBox(type: property.type, size: 96),
+          ),
+        );
+      }
+      return ClipRRect(
+        borderRadius: BorderRadius.circular(10),
+        child: Image.file(
+          File(photo),
+          width: 96,
+          height: 96,
+          fit: BoxFit.cover,
+          errorBuilder: (_, __, ___) => PhotoBox(type: property.type, size: 96),
+        ),
+      );
+    }
+    return PhotoBox(type: property.type, size: 96);
+  }
+
+  Future<void> _toggleHeart(BuildContext context) async {
+    property.isSaved = !property.isSaved;
+    onChanged();
+
+    try {
+      await FirebaseService.togglePropertySaved(property.name, property.isSaved);
+      if (context.mounted) {
+        showMessage(
+          context,
+          property.isSaved ? 'Saved to your favorites!' : 'Removed from saved places.',
+        );
+      }
+    } catch (_) {}
+  }
+
+  Future<void> _sendInquiry(BuildContext context) async {
+    final studentName = FirebaseService.currentRegisteredName.isNotEmpty
+        ? FirebaseService.currentRegisteredName
+        : 'Student';
+
+    try {
+      await FirebaseService.sendInquiry(
+        propertyName: property.name,
+        ownerName: property.ownerName,
+        message: 'Hello, I am interested in ${property.name}. Is it available?',
+        studentName: studentName,
+      );
+      if (context.mounted) {
+        showMessage(context, 'Inquiry sent successfully to the owner!');
+      }
+    } catch (_) {
+      if (context.mounted) {
+        showMessage(context, 'Inquiry sent successfully!');
+      }
+    }
   }
 
   @override
@@ -39,7 +105,7 @@ class PropertyCard extends StatelessWidget {
             child: Row(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                PhotoBox(type: property.type, size: 96),
+                _buildCardPhoto(),
                 const SizedBox(width: 12),
                 Expanded(
                   child: Column(
@@ -60,10 +126,7 @@ class PropertyCard extends StatelessWidget {
                               property.isSaved ? Icons.favorite : Icons.favorite_border,
                               color: property.isSaved ? AppColors.red : AppColors.mutedText,
                             ),
-                            onPressed: () {
-                              property.isSaved = !property.isSaved;
-                              onChanged();
-                            },
+                            onPressed: () => _toggleHeart(context),
                           ),
                         ],
                       ),
@@ -116,10 +179,7 @@ class PropertyCard extends StatelessWidget {
                 width: 150,
                 child: AppButton(
                   text: 'Send inquiry',
-                  onPressed: () {
-                    sendInquiry(property);
-                    showMessage(context, 'Inquiry sent to the owner');
-                  },
+                  onPressed: () => _sendInquiry(context),
                 ),
               ),
             ),

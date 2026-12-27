@@ -21,8 +21,17 @@ class _DetailsScreenState extends State<DetailsScreen> {
   Property get _property => widget.property;
   int _currentPhotoIndex = 0;
 
-  void _toggleSaved() {
+  Future<void> _toggleSaved() async {
     setState(() => _property.isSaved = !_property.isSaved);
+    try {
+      await FirebaseService.togglePropertySaved(_property.name, _property.isSaved);
+      if (mounted) {
+        showMessage(
+          context,
+          _property.isSaved ? 'Saved to your favorites!' : 'Removed from saved places.',
+        );
+      }
+    } catch (_) {}
   }
 
   Future<void> _sendInquiry() async {

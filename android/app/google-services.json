@@ -5,6 +5,7 @@
     "storage_bucket": "dormaivo-app.firebasestorage.app"
   },
   "client": [
+
     {
       "client_info": {
         "mobilesdk_app_id": "1:173061579991:android:d18063b983d5cb21557c92",
