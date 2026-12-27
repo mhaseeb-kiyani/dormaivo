@@ -113,8 +113,8 @@ class AppButton extends StatelessWidget {
   }
 }
 
-/// A text field with its label above it.
-class AppTextField extends StatelessWidget {
+/// A text field with its label above it and automatic password visibility toggle.
+class AppTextField extends StatefulWidget {
   final String label;
   final String hint;
   final TextEditingController? controller;
@@ -133,18 +133,42 @@ class AppTextField extends StatelessWidget {
   });
 
   @override
+  State<AppTextField> createState() => _AppTextFieldState();
+}
+
+class _AppTextFieldState extends State<AppTextField> {
+  late bool _obscureText;
+
+  @override
+  void initState() {
+    super.initState();
+    _obscureText = widget.obscureText;
+  }
+
+  @override
   Widget build(BuildContext context) {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text(label, style: const TextStyle(fontSize: 14, fontWeight: FontWeight.bold)),
+        Text(widget.label, style: const TextStyle(fontSize: 14, fontWeight: FontWeight.bold)),
         const SizedBox(height: 6),
         TextField(
-          controller: controller,
-          obscureText: obscureText,
-          keyboardType: keyboardType,
-          maxLines: maxLines,
-          decoration: InputDecoration(hintText: hint),
+          controller: widget.controller,
+          obscureText: _obscureText,
+          keyboardType: widget.keyboardType,
+          maxLines: widget.maxLines,
+          decoration: InputDecoration(
+            hintText: widget.hint,
+            suffixIcon: widget.obscureText
+                ? IconButton(
+                    icon: Icon(
+                      _obscureText ? Icons.visibility_off_outlined : Icons.visibility_outlined,
+                      color: AppColors.mutedText,
+                    ),
+                    onPressed: () => setState(() => _obscureText = !_obscureText),
+                  )
+                : null,
+          ),
         ),
         const SizedBox(height: 16),
       ],
@@ -360,7 +384,6 @@ class LogoutButton extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return TextButton(
-      // Later: also call FirebaseAuth.instance.signOut() here.
       onPressed: () => Navigator.pushNamedAndRemoveUntil(context, '/login', (route) => false),
       child: const Text('Log out'),
     );
