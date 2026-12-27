@@ -68,6 +68,9 @@ class _InquiriesScreenState extends State<InquiriesScreen> {
 
   Widget _inquiryCard(Map<String, dynamic> data) {
     final propertyName = data['propertyName'] ?? 'Property';
+    final ownerName = data['ownerName'] ?? 'Owner';
+    final ownerPhone = data['ownerPhone'] ?? '+92 300 9876543';
+    final ownerEmail = data['ownerEmail'] ?? 'owner@example.com';
     final message = data['message'] ?? '';
     final status = data['status'] ?? 'Pending';
 
@@ -95,9 +98,9 @@ class _InquiriesScreenState extends State<InquiriesScreen> {
                       propertyName,
                       style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
                     ),
-                    const Text(
-                      'Sent to Owner',
-                      style: TextStyle(fontSize: 13, color: AppColors.mutedText),
+                    Text(
+                      'Owner: $ownerName',
+                      style: const TextStyle(fontSize: 13, color: AppColors.mutedText),
                     ),
                   ],
                 ),
@@ -107,6 +110,35 @@ class _InquiriesScreenState extends State<InquiriesScreen> {
           ),
           const SizedBox(height: 10),
           Text(message, style: const TextStyle(color: AppColors.mutedText)),
+          if (status == 'Accepted') ...[
+            const SizedBox(height: 12),
+            Container(
+              width: double.infinity,
+              padding: const EdgeInsets.all(12),
+              decoration: BoxDecoration(
+                color: AppColors.greenBackground,
+                borderRadius: BorderRadius.circular(10),
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    children: [
+                      const Icon(Icons.check_circle, color: AppColors.greenText, size: 18),
+                      const SizedBox(width: 6),
+                      Text(
+                        'Inquiry Accepted by $ownerName',
+                        style: const TextStyle(fontWeight: FontWeight.bold, color: AppColors.greenText),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 8),
+                  Text('📞 Phone: $ownerPhone', style: const TextStyle(fontWeight: FontWeight.w600)),
+                  Text('✉️ Email: $ownerEmail', style: const TextStyle(color: AppColors.mutedText)),
+                ],
+              ),
+            ),
+          ],
         ],
       ),
     );

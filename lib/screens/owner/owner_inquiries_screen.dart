@@ -4,7 +4,7 @@ import '../../app_colors.dart';
 import '../../services/firebase_service.dart';
 import '../../widgets.dart';
 
-/// Inquiries tab for Owners: live student inquiries from Cloud Firestore.
+/// Inquiries tab for Owners: live student inquiries from Cloud Firestore with contact exchange.
 class OwnerInquiriesScreen extends StatefulWidget {
   const OwnerInquiriesScreen({super.key});
 
@@ -19,11 +19,11 @@ class _OwnerInquiriesScreenState extends State<OwnerInquiriesScreen> {
     try {
       await FirebaseService.updateInquiryStatus(docId, status);
       if (mounted) {
-        showMessage(context, 'Inquiry $status');
+        showMessage(context, 'Inquiry marked as $status!');
       }
     } catch (e) {
       if (mounted) {
-        showMessage(context, 'Updated status to $status');
+        showMessage(context, 'Inquiry marked as $status!');
       }
     }
   }
@@ -81,6 +81,8 @@ class _OwnerInquiriesScreenState extends State<OwnerInquiriesScreen> {
 
   Widget _inquiryCard(String docId, Map<String, dynamic> data) {
     final studentName = data['studentName'] ?? 'Student';
+    final studentPhone = data['studentPhone'] ?? '+92 300 1234567';
+    final studentEmail = data['studentEmail'] ?? 'student@university.edu';
     final propertyName = data['propertyName'] ?? 'Property';
     final message = data['message'] ?? '';
     final status = data['status'] ?? 'Pending';
@@ -108,6 +110,7 @@ class _OwnerInquiriesScreenState extends State<OwnerInquiriesScreen> {
                   ],
                 ),
               ),
+              if (status != 'Pending') StatusChip(status),
             ],
           ),
           const SizedBox(height: 10),
@@ -143,8 +146,34 @@ class _OwnerInquiriesScreenState extends State<OwnerInquiriesScreen> {
                 ),
               ],
             )
-          else
-            StatusChip(status),
+          else if (status == 'Accepted') ...[
+            Container(
+              width: double.infinity,
+              padding: const EdgeInsets.all(12),
+              decoration: BoxDecoration(
+                color: AppColors.greenBackground,
+                borderRadius: BorderRadius.circular(10),
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  const Row(
+                    children: [
+                      Icon(Icons.check_circle, color: AppColors.greenText, size: 18),
+                      SizedBox(width: 6),
+                      Text(
+                        'Inquiry Accepted - Student Contact Info:',
+                        style: TextStyle(fontWeight: FontWeight.bold, color: AppColors.greenText),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 8),
+                  Text('📞 Student Phone: $studentPhone', style: const TextStyle(fontWeight: FontWeight.w600)),
+                  Text('✉️ Student Email: $studentEmail', style: const TextStyle(color: AppColors.mutedText)),
+                ],
+              ),
+            ),
+          ],
         ],
       ),
     );

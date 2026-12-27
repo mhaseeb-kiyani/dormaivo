@@ -142,16 +142,6 @@ class FirebaseService {
   // PROPERTIES (FIRESTORE)
   // ===========================================================================
 
-  /// Clears old sample properties from Cloud Firestore so database starts completely fresh.
-  static Future<void> clearAllPropertiesFromFirestore() async {
-    try {
-      final snapshot = await _db.collection('properties').get();
-      for (final doc in snapshot.docs) {
-        await doc.reference.delete();
-      }
-    } catch (_) {}
-  }
-
   /// Stream of all properties from Firestore.
   static Stream<List<Property>> getPropertiesStream() {
     return _db.collection('properties').snapshots().map((snapshot) {
@@ -217,17 +207,28 @@ class FirebaseService {
   // INQUIRIES & REPORTS (FIRESTORE)
   // ===========================================================================
 
-  /// Student sends a new inquiry to Firestore.
+  /// Student sends a new inquiry to Firestore with contact information.
   static Future<void> sendInquiry({
     required String propertyName,
     required String ownerName,
     required String message,
     String studentName = 'Student',
+    String studentPhone = '',
+    String studentEmail = '',
+    String ownerPhone = '',
+    String ownerEmail = '',
   }) async {
+    final sPhone = studentPhone.isNotEmpty ? studentPhone : currentRegisteredPhone;
+    final sEmail = studentEmail.isNotEmpty ? studentEmail : currentRegisteredEmail;
+
     await _db.collection('inquiries').add({
       'propertyName': propertyName,
       'ownerName': ownerName,
-      'studentName': studentName,
+      'ownerPhone': ownerPhone.isNotEmpty ? ownerPhone : '+92 300 9876543',
+      'ownerEmail': ownerEmail.isNotEmpty ? ownerEmail : 'owner@example.com',
+      'studentName': studentName.isNotEmpty ? studentName : (currentRegisteredName.isNotEmpty ? currentRegisteredName : 'Student'),
+      'studentPhone': sPhone.isNotEmpty ? sPhone : '+92 300 1234567',
+      'studentEmail': sEmail.isNotEmpty ? sEmail : 'student@university.edu',
       'message': message,
       'status': 'Pending',
       'createdAt': FieldValue.serverTimestamp(),
@@ -244,7 +245,7 @@ class FirebaseService {
     await _db.collection('inquiries').doc(docId).update({'status': status});
   }
 
-  /// Stream of registered roommate users from Cloud Firestore (excluding current user).
+  /// Stream of registered roommate users from Cloud Firestore.
   static Stream<List<Roommate>> getRoommatesStream() {
     final currentUid = _auth.currentUser?.uid;
     final currentName = currentRegisteredName.toLowerCase();

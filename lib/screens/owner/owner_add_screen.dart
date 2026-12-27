@@ -1,10 +1,11 @@
 import 'package:flutter/material.dart';
 
+import '../../app_colors.dart';
 import '../../models.dart';
 import '../../services/firebase_service.dart';
 import '../../widgets.dart';
 
-/// The form to add a new listing, or to edit an existing one connected to Cloud Firestore.
+/// The form to add a new listing, or to edit an existing one with photo picker connected to Cloud Firestore.
 class OwnerAddScreen extends StatefulWidget {
   final Property? property;
   final VoidCallback onDone;
@@ -24,6 +25,13 @@ class _OwnerAddScreenState extends State<OwnerAddScreen> {
   late String _type = widget.property?.type ?? propertyTypes.first;
   late final Set<String> _facilities = {...?widget.property?.facilities};
   late bool _available = widget.property?.available ?? true;
+  late final List<String> _photos = List<String>.from(widget.property?.photos ?? [
+    'https://images.unsplash.com/photo-1555854877-bab0e564b8d5?auto=format&fit=crop&w=800&q=80',
+    'https://images.unsplash.com/photo-1595526114035-0d45ed16cfbf?auto=format&fit=crop&w=800&q=80',
+    'https://images.unsplash.com/photo-1522771739844-6a9f6d5f14af?auto=format&fit=crop&w=800&q=80',
+  ]);
+
+  final _photoUrlController = TextEditingController();
   bool _isSubmitting = false;
 
   bool get _isEditing => widget.property != null;
@@ -35,7 +43,27 @@ class _OwnerAddScreenState extends State<OwnerAddScreen> {
     _seats.dispose();
     _location.dispose();
     _description.dispose();
+    _photoUrlController.dispose();
     super.dispose();
+  }
+
+  void _addPhotoUrl() {
+    final url = _photoUrlController.text.trim();
+    if (url.isNotEmpty) {
+      setState(() {
+        _photos.add(url);
+        _photoUrlController.clear();
+      });
+      showMessage(context, 'Photo added to gallery!');
+    }
+  }
+
+  void _removePhoto(int index) {
+    if (_photos.length <= 1) {
+      showMessage(context, 'Listings must have at least 1 photo.');
+      return;
+    }
+    setState(() => _photos.removeAt(index));
   }
 
   Future<void> _submit() async {
@@ -62,6 +90,7 @@ class _OwnerAddScreenState extends State<OwnerAddScreen> {
       available: _available,
       description: _description.text.trim(),
       ownerName: ownerName,
+      photos: _photos,
     );
 
     try {
@@ -141,6 +170,74 @@ class _OwnerAddScreenState extends State<OwnerAddScreen> {
                   labels: allFacilities,
                   selected: _facilities,
                   onTap: (label) => setState(() => toggleInSet(_facilities, label)),
+                ),
+                const SizedBox(height: 20),
+                const SectionTitle('Property Photos (3+ Pictures)'),
+                SizedBox(
+                  height: 100,
+                  child: ListView.builder(
+                    scrollDirection: Axis.horizontal,
+                    itemCount: _photos.length,
+                    itemBuilder: (context, index) {
+                      return Container(
+                        margin: const EdgeInsets.only(right: 12),
+                        width: 100,
+                        height: 100,
+                        child: Stack(
+                          children: [
+                            ClipRRect(
+                              borderRadius: BorderRadius.circular(12),
+                              child: Image.network(
+                                _photos[index],
+                                width: 100,
+                                height: 100,
+                                fit: BoxFit.cover,
+                                errorBuilder: (context, error, stackTrace) => Container(
+                                  color: AppColors.lightTeal,
+                                  child: const Icon(Icons.image, color: AppColors.darkTeal),
+                                ),
+                              ),
+                            ),
+                            Positioned(
+                              top: 4,
+                              right: 4,
+                              child: GestureDetector(
+                                onTap: () => _removePhoto(index),
+                                child: Container(
+                                  padding: const EdgeInsets.all(4),
+                                  decoration: const BoxDecoration(
+                                    color: Colors.red,
+                                    shape: BoxShape.circle,
+                                  ),
+                                  child: const Icon(Icons.close, size: 14, color: Colors.white),
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                      );
+                    },
+                  ),
+                ),
+                const SizedBox(height: 12),
+                Row(
+                  children: [
+                    Expanded(
+                      child: TextField(
+                        controller: _photoUrlController,
+                        decoration: const InputDecoration(
+                          hintText: 'Paste photo URL or path',
+                          isDense: true,
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    ElevatedButton.icon(
+                      onPressed: _addPhotoUrl,
+                      icon: const Icon(Icons.add_a_photo_outlined, size: 18),
+                      label: const Text('Add Photo'),
+                    ),
+                  ],
                 ),
                 const SizedBox(height: 20),
                 SwitchListTile(
