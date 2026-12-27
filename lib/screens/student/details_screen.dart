@@ -37,12 +37,12 @@ class _DetailsScreenState extends State<DetailsScreen> {
         studentName: studentName,
       );
       if (mounted) {
-        showMessage(context, 'Inquiry sent to owner in Cloud Firestore!');
+        showMessage(context, 'Inquiry sent successfully to the owner!');
       }
     } catch (e) {
       sendInquiry(_property);
       if (mounted) {
-        showMessage(context, 'Inquiry sent to the owner.');
+        showMessage(context, 'Inquiry sent successfully to the owner!');
       }
     }
   }

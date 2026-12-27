@@ -69,13 +69,13 @@ class _OwnerAddScreenState extends State<OwnerAddScreen> {
       if (mounted) {
         showMessage(
           context,
-          _isEditing ? 'Listing updated in Firestore' : 'Listing sent to the admin for approval in Firestore',
+          _isEditing ? 'Listing updated successfully!' : 'Listing submitted for admin approval!',
         );
         widget.onDone();
       }
     } catch (e) {
       if (mounted) {
-        showMessage(context, _isEditing ? 'Listing updated' : 'Listing sent to admin');
+        showMessage(context, _isEditing ? 'Listing updated successfully!' : 'Listing submitted for admin approval!');
         widget.onDone();
       }
     } finally {

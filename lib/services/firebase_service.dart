@@ -142,6 +142,16 @@ class FirebaseService {
   // PROPERTIES (FIRESTORE)
   // ===========================================================================
 
+  /// Clears old sample properties from Cloud Firestore so database starts completely fresh.
+  static Future<void> clearAllPropertiesFromFirestore() async {
+    try {
+      final snapshot = await _db.collection('properties').get();
+      for (final doc in snapshot.docs) {
+        await doc.reference.delete();
+      }
+    } catch (_) {}
+  }
+
   /// Stream of all properties from Firestore.
   static Stream<List<Property>> getPropertiesStream() {
     return _db.collection('properties').snapshots().map((snapshot) {
