@@ -7,7 +7,7 @@ import '../../models.dart';
 import '../../services/firebase_service.dart';
 import '../../widgets.dart';
 
-/// The form to add a new listing or edit an existing one with seamless photo selection.
+/// The form to add a new listing or edit an existing one with pure phone gallery picking.
 class OwnerAddScreen extends StatefulWidget {
   final Property? property;
   final VoidCallback onDone;
@@ -33,13 +33,6 @@ class _OwnerAddScreenState extends State<OwnerAddScreen> {
 
   bool get _isEditing => widget.property != null;
 
-  static const _presetPhotos = {
-    'Building Exterior': 'https://images.unsplash.com/photo-1555854877-bab0e564b8d5?auto=format&fit=crop&w=800&q=80',
-    'Furnished Bedroom': 'https://images.unsplash.com/photo-1595526114035-0d45ed16cfbf?auto=format&fit=crop&w=800&q=80',
-    'Attached Bathroom': 'https://images.unsplash.com/photo-1584622650111-993a426fbf0a?auto=format&fit=crop&w=800&q=80',
-    'Living Hall / Study Room': 'https://images.unsplash.com/photo-1522771739844-6a9f6d5f14af?auto=format&fit=crop&w=800&q=80',
-  };
-
   @override
   void dispose() {
     _name.dispose();
@@ -50,7 +43,8 @@ class _OwnerAddScreenState extends State<OwnerAddScreen> {
     super.dispose();
   }
 
-  Future<void> _pickPhoto() async {
+  /// Opens the phone gallery to pick a photo file chosen by the user.
+  Future<void> _pickPhotoFromGallery() async {
     try {
       final picker = ImagePicker();
       final XFile? pickedFile = await picker.pickImage(
@@ -59,66 +53,22 @@ class _OwnerAddScreenState extends State<OwnerAddScreen> {
       );
 
       if (pickedFile != null) {
-        setState(() => _photos.add(pickedFile.path));
-        if (mounted) showMessage(context, 'Photo added from Gallery!');
-        return;
+        setState(() {
+          _photos.add(pickedFile.path);
+        });
+        if (mounted) {
+          showMessage(context, 'Selected photo added!');
+        }
+      } else {
+        if (mounted) {
+          showMessage(context, 'No photo selected.');
+        }
       }
-    } catch (_) {}
-
-    // Fallback preset photo picker sheet if device gallery is unavailable/restricted
-    if (mounted) {
-      _showPhotoPickerSheet();
+    } catch (e) {
+      if (mounted) {
+        showMessage(context, 'Gallery access error: ${e.toString()}');
+      }
     }
-  }
-
-  void _showPhotoPickerSheet() {
-    showModalBottomSheet<void>(
-      context: context,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
-      ),
-      builder: (ctx) {
-        return Padding(
-          padding: const EdgeInsets.all(20),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              const Text(
-                'Attach Property Photo',
-                style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
-              ),
-              const SizedBox(height: 6),
-              const Text(
-                'Choose a category photo for your hostel or flat:',
-                style: TextStyle(color: AppColors.mutedText, fontSize: 13),
-              ),
-              const SizedBox(height: 12),
-              for (final entry in _presetPhotos.entries)
-                ListTile(
-                  contentPadding: EdgeInsets.zero,
-                  leading: Container(
-                    width: 44,
-                    height: 44,
-                    decoration: BoxDecoration(
-                      color: AppColors.lightTeal,
-                      borderRadius: BorderRadius.circular(8),
-                    ),
-                    child: const Icon(Icons.add_a_photo, color: AppColors.darkTeal),
-                  ),
-                  title: Text(entry.key, style: const TextStyle(fontWeight: FontWeight.bold)),
-                  trailing: const Icon(Icons.add_circle_outline, color: AppColors.primary),
-                  onTap: () {
-                    setState(() => _photos.add(entry.value));
-                    Navigator.pop(ctx);
-                    showMessage(context, '${entry.key} photo added!');
-                  },
-                ),
-            ],
-          ),
-        );
-      },
-    );
   }
 
   void _removePhoto(int index) {
@@ -160,7 +110,7 @@ class _OwnerAddScreenState extends State<OwnerAddScreen> {
     }
 
     if (_photos.isEmpty) {
-      showMessage(context, 'Please attach at least 1 photo for your property.');
+      showMessage(context, 'Please pick at least 1 photo from your phone gallery.');
       return;
     }
 
@@ -276,7 +226,7 @@ class _OwnerAddScreenState extends State<OwnerAddScreen> {
                       border: Border.all(color: AppColors.border),
                     ),
                     child: const Text(
-                      'No photos attached yet. Tap "+ Add Property Photo" below!',
+                      'No photos selected yet. Tap "Pick Photo from Gallery" below!',
                       style: TextStyle(color: AppColors.mutedText),
                       textAlign: TextAlign.center,
                     ),
@@ -321,9 +271,9 @@ class _OwnerAddScreenState extends State<OwnerAddScreen> {
                   ),
                 const SizedBox(height: 8),
                 AppButton(
-                  text: '📷 Add Property Photo',
+                  text: '📷 Pick Photo from Gallery',
                   outlined: true,
-                  onPressed: _pickPhoto,
+                  onPressed: _pickPhotoFromGallery,
                 ),
                 const SizedBox(height: 20),
                 SwitchListTile(
